@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 
 namespace BehaviorTree
 {
@@ -10,8 +10,6 @@ namespace BehaviorTree
 
         public override NodeState Evaluate()
         {
-            bool anyChildRunning = false; // Прапорець для відстеження, чи є діти в стані RUNNING
-
             foreach (Node node in children)
             {
                 switch (node.Evaluate())
@@ -22,15 +20,15 @@ namespace BehaviorTree
                     case NodeState.SUCCESS:
                         continue;
                     case NodeState.RUNNING:
-                        anyChildRunning = true;
-                        continue;
+                        state = NodeState.RUNNING;
+                        return state;
                     default:
                         state = NodeState.SUCCESS;
                         return state;
                 }
             }
 
-            state = anyChildRunning ? NodeState.RUNNING : NodeState.SUCCESS;
+            state = NodeState.SUCCESS;
             return state;
         }
     }

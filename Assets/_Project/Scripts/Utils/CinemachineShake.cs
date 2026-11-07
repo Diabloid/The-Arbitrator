@@ -1,43 +1,56 @@
-using UnityEngine;
+п»їusing UnityEngine;
 using Unity.Cinemachine;
 
 public class CinemachineShake : MonoBehaviour
 {
     public static CinemachineShake Instance { get; private set; }
 
-    private CinemachineBasicMultiChannelPerlin _perlin; // Компонент шуму
-    private float _shakeTimer;          // Таймер тряски
-    private float _startingIntensity;   // Початкова інтенсивність тряски
-    private float _shakeTimerTotal;     // Загальний час тряски
+    private CinemachineBasicMultiChannelPerlin _perlin;
+    private float _shakeTimer;          // РўР°Р№РјРµСЂ С‚СЂСЏСЃРєРё
+    private float _startingIntensity;   // РџРѕС‡Р°С‚РєРѕРІР° С–РЅС‚РµРЅСЃРёРІРЅС–СЃС‚СЊ С‚СЂСЏСЃРєРё
+    private float _shakeTimerTotal;     // РџРѕРІРЅРёР№ С‡Р°СЃ С‚СЂСЏСЃРєРё
 
     private void Awake()
     {
-        Instance = this;
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
 
+        Instance = this;
         _perlin = GetComponent<CinemachineBasicMultiChannelPerlin>();
 
         if (_perlin == null)
         {
-            Debug.LogError("Не знайдено компонент 'CinemachineBasicMultiChannelPerlin'! Перевірьте налаштування камери.");
+            Debug.LogWarning("[CinemachineShake] РќРµ Р·РЅР°Р№РґРµРЅРѕ РєРѕРјРїРѕРЅРµРЅС‚ 'CinemachineBasicMultiChannelPerlin' РЅР° С†СЊРѕРјСѓ РѕР±'С”РєС‚С– РєР°РјРµСЂРё.");
         }
     }
 
-    // Метод для запуску тряски камери
+    private void OnDestroy()
+    {
+        if (Instance == this)
+        {
+            Instance = null;
+        }
+    }
+
+    // РњРµС‚РѕРґ РґР»СЏ РІРёРєР»РёРєСѓ С‚СЂСЏСЃРєРё РєР°РјРµСЂРё
     public void ShakeCamera(float intensity, float time)
     {
         if (_perlin == null)
         {
-            Debug.LogWarning("Спроба тряски, але компонента Perlin немає!");
+            Debug.LogWarning("[CinemachineShake] РЎРїСЂРѕР±Р° РІРёРєР»РёРєР°С‚Рё СЃС‚СЂСѓСЃ РєР°РјРµСЂРё, Р°Р»Рµ РєРѕРјРїРѕРЅРµРЅС‚ Perlin РІС–РґСЃСѓС‚РЅС–Р№!");
             return;
         }
-        
+
         _perlin.AmplitudeGain = intensity;
 
         _startingIntensity = intensity;
         _shakeTimerTotal = time;
         _shakeTimer = time;
 
-        Debug.Log($"Тряска камери! Сила: {intensity}, Час: {time}");
+        Debug.Log($"[CinemachineShake] РўСЂСЏСЃРєР° Р·Р°РїСѓС‰РµРЅР°! РЎРёР»Р°: {intensity}, Р§Р°СЃ: {time}");
     }
 
     private void Update()

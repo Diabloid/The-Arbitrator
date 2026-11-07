@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using System.Collections;
@@ -15,17 +15,23 @@ public class SaveManager : MonoBehaviour
 
     [Header("Налаштування Нової Гри")]
     public string newGameScene = "Hub_Castle";
+
     [Header("UI Збереження")]
     public CanvasGroup saveNotification;
 
     public static List<string> SessionDeadEnemies = new List<string>();
 
     private string saveFilePath;
+    private string backupFilePath;
     private int _loadedHealth = -1;
+
     // Пам'ять для телепортації
     private Vector3 _loadedPosition;
     private bool _shouldLoadPosition = false;
     private Coroutine _saveCoroutine;
+
+    private string SaveFilePath => !string.IsNullOrEmpty(saveFilePath) ? saveFilePath : (saveFilePath = Path.Combine(Application.persistentDataPath, "save.json"));
+    private string BackupFilePath => !string.IsNullOrEmpty(backupFilePath) ? backupFilePath : (backupFilePath = Path.Combine(Application.persistentDataPath, "save.json.bak"));
 
     private void Awake()
     {
@@ -35,7 +41,8 @@ public class SaveManager : MonoBehaviour
             transform.SetParent(null);
             DontDestroyOnLoad(gameObject);
 
-            saveFilePath = Application.persistentDataPath + "/save.json";
+            saveFilePath = Path.Combine(Application.persistentDataPath, "save.json");
+            backupFilePath = Path.Combine(Application.persistentDataPath, "save.json.bak");
         }
         else
         {
@@ -46,142 +53,233 @@ public class SaveManager : MonoBehaviour
     // 1. Основний метод збереження
     public void SaveGame()
     {
-        PlayerData data = new PlayerData();
-        data.deadEnemies = SessionDeadEnemies;
-
-        // 1. Пакуємо стати
-        data.currency = playerStats.currentCurrency;
-        data.healGems = playerStats.currentHealGems;
-        data.baseDamage = playerStats.baseDamage;
-        data.lawPoints = playerStats.lawPoints;
-        data.chaosPoints = playerStats.chaosPoints;
-
-        // 2. Пакуємо поточний квест (якщо він є)
-        if (MissionManager.Instance != null && MissionManager.Instance.currentMission != null)
+        try
         {
-            data.activeMissionID = MissionManager.Instance.currentMission.missionID;
+            PlayerData data = new PlayerData();
+            data.deadEnemies = SessionDeadEnemies != null ? new List<string>(SessionDeadEnemies) : new List<string>();
+
+            // 1. Пакуємо стати
+            if (playerStats != null)
+            {
+                data.currency = playerStats.currentCurrency;
+                data.healGems = playerStats.currentHealGems;
+                data.baseDamage = playerStats.baseDamage;
+                data.lawPoints = playerStats.lawPoints;
+                data.chaosPoints = playerStats.chaosPoints;
+            }
+
+            // 2. Пакуємо поточний квест (якщо він є)
+            if (MissionManager.Instance != null && MissionManager.Instance.currentMission != null)
+            {
+                data.activeMissionID = MissionManager.Instance.currentMission.missionID;
+            }
+            else
+            {
+                data.activeMissionID = "";
+            }
+
+            // 3. Пакуємо локацію та координати + ХП
+            data.currentScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+            GameObject player = GameObject.FindGameObjectWithTag("Player");
+
+            if (player != null)
+            {
+                data.posX = player.transform.position.x;
+                data.posY = player.transform.position.y;
+                data.posZ = player.transform.position.z;
+
+                EntityHealth hpScript = player.GetComponent<EntityHealth>();
+                data.currentHealth = hpScript != null ? hpScript.currentHealth : 100;
+            }
+            else
+            {
+                // Якщо ми зберігаємось в меню або без об'єкта гравця
+                data.posX = 0f;
+                data.posY = 0f;
+                data.posZ = 0f;
+                data.currentHealth = 100;
+            }
+
+            // 4. Створюємо резервну копію попереднього робочого збереження (.bak)
+            if (File.Exists(SaveFilePath))
+            {
+                try
+                {
+                    File.Copy(SaveFilePath, BackupFilePath, true);
+                }
+                catch (System.Exception ex)
+                {
+                    Debug.LogWarning($"[SaveManager] Не вдалося оновити .bak резервну копію: {ex.Message}");
+                }
+            }
+
+            // 5. Конвертуємо в JSON і зберігаємо в файл
+            string json = JsonUtility.ToJson(data, true);
+            File.WriteAllText(SaveFilePath, json);
+
+            if (saveNotification != null)
+            {
+                if (_saveCoroutine != null) StopCoroutine(_saveCoroutine);
+                _saveCoroutine = StartCoroutine(ShowSaveNotification());
+            }
+
+            Debug.Log($"[SaveManager] Гру збережено успішно! Файл: {SaveFilePath}");
         }
-        else
+        catch (System.Exception ex)
         {
-            data.activeMissionID = "";
+            Debug.LogError($"[SaveManager] Критична помилка збереження гри: {ex.Message}\n{ex.StackTrace}");
         }
-
-        // 3. Пакуємо локацію та координати + ХП
-        data.currentScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
-        GameObject player = GameObject.FindGameObjectWithTag("Player");
-
-        if (player != null)
-        {
-            data.posX = player.transform.position.x;
-            data.posY = player.transform.position.y;
-            data.posZ = player.transform.position.z;
-
-            EntityHealth hpScript = player.GetComponent<EntityHealth>();
-            data.currentHealth = hpScript != null ? hpScript.currentHealth : 100;
-        }
-        else
-        {
-            // Якщо ми зберігаємось в меню
-            data.posX = 0f;
-            data.posY = 0f;
-            data.posZ = 0f;
-        }
-
-        // 4. Конвертуємо в JSON і зберігаємо в файл
-        string json = JsonUtility.ToJson(data, true);
-        File.WriteAllText(saveFilePath, json);
-
-        if (saveNotification != null)
-        {
-            if (_saveCoroutine != null) StopCoroutine(_saveCoroutine);
-            _saveCoroutine = StartCoroutine(ShowSaveNotification());
-        }
-
-        Debug.Log("Гру збережено успішно! Файл: " + saveFilePath);
     }
 
     // 2. Основний метод завантаження
     public void LoadGame()
     {
-        if (File.Exists(saveFilePath))
-        {
-            string json = File.ReadAllText(saveFilePath);
-            PlayerData data = JsonUtility.FromJson<PlayerData>(json);
-            SessionDeadEnemies = data.deadEnemies != null ? new List<string>(data.deadEnemies) : new List<string>();
+        PlayerData data = null;
+        bool loaded = false;
 
-            // 1. Відновлюємо стати
+        // Спроба 1: читання основного файлу save.json
+        if (File.Exists(SaveFilePath))
+        {
+            try
+            {
+                string json = File.ReadAllText(SaveFilePath);
+                data = JsonUtility.FromJson<PlayerData>(json);
+                if (data != null)
+                {
+                    loaded = true;
+                }
+            }
+            catch (System.Exception ex)
+            {
+                Debug.LogWarning($"[SaveManager] Основний сейв пошкоджено або недоступний: {ex.Message}. Спроба завантажити резервну копію...");
+            }
+        }
+
+        // Спроба 2: читання резервної копії save.json.bak
+        if (!loaded && File.Exists(BackupFilePath))
+        {
+            try
+            {
+                string json = File.ReadAllText(BackupFilePath);
+                data = JsonUtility.FromJson<PlayerData>(json);
+                if (data != null)
+                {
+                    loaded = true;
+                    Debug.Log("[SaveManager] Успішно відновлено гру з резервного файлу (.bak)!");
+                }
+            }
+            catch (System.Exception ex)
+            {
+                Debug.LogError($"[SaveManager] Резервна копія також пошкоджена або недоступна: {ex.Message}");
+            }
+        }
+
+        if (loaded && data != null)
+        {
+            ApplyLoadedData(data);
+        }
+        else
+        {
+            Debug.Log("[SaveManager] Файли збереження не знайдені або пошкоджені. Буде розпочато нову гру.");
+        }
+    }
+
+    private void ApplyLoadedData(PlayerData data)
+    {
+        SessionDeadEnemies = data.deadEnemies != null ? new List<string>(data.deadEnemies) : new List<string>();
+
+        // 1. Відновлюємо стати
+        if (playerStats != null)
+        {
             playerStats.currentCurrency = data.currency;
             playerStats.currentHealGems = data.healGems;
             playerStats.baseDamage = data.baseDamage;
             playerStats.lawPoints = data.lawPoints;
             playerStats.chaosPoints = data.chaosPoints;
+        }
 
-            // 2. Відновлюємо справу
-            if (MissionManager.Instance != null)
+        // 2. Відновлюємо справу
+        if (MissionManager.Instance != null)
+        {
+            if (!string.IsNullOrEmpty(data.activeMissionID) && allMissionsDatabase != null)
             {
-                if (!string.IsNullOrEmpty(data.activeMissionID))
+                bool missionFound = false;
+                foreach (var mission in allMissionsDatabase)
                 {
-                    // Проходимося по нашій базі і шукаємо збіг по ID
-                    bool missionFound = false;
-                    foreach (var mission in allMissionsDatabase)
+                    if (mission != null && mission.missionID == data.activeMissionID)
                     {
-                        if (mission.missionID == data.activeMissionID)
-                        {
-                            MissionManager.Instance.currentMission = mission;
-                            Debug.Log($"Справу відновлено: {mission.missionTitle}");
-                            missionFound = true;
-                            break;
-                        }
-                    }
-
-                    if (!missionFound)
-                    {
-                        Debug.LogWarning($"Справу з ID {data.activeMissionID} не знайдено в базі!");
-                        MissionManager.Instance.ClearMission();
+                        MissionManager.Instance.currentMission = mission;
+                        Debug.Log($"[SaveManager] Справу відновлено: {mission.missionTitle}");
+                        missionFound = true;
+                        break;
                     }
                 }
-                else
+
+                if (!missionFound)
                 {
+                    Debug.LogWarning($"[SaveManager] Справу з ID {data.activeMissionID} не знайдено в базі!");
                     MissionManager.Instance.ClearMission();
                 }
             }
-
-            // 3. Відновлюємо координати + ХП
-            PlayerController player = FindAnyObjectByType<PlayerController>();
-            if (player != null)
+            else
             {
-                player.ResetStateAfterDeath();
+                MissionManager.Instance.ClearMission();
             }
-
-            _loadedPosition = new Vector3(data.posX, data.posY, data.posZ);
-            _loadedHealth = data.currentHealth;
-            _shouldLoadPosition = true;
-
-            Debug.Log($"Гру прочитано! Чекаємо завантаження сцени {data.currentScene}, щоб поставити Айвена на {_loadedPosition}");
         }
-        else
+
+        // 3. Відновлюємо координати + ХП
+        PlayerController player = FindAnyObjectByType<PlayerController>();
+        if (player != null)
         {
-            Debug.Log("Файл збереження не знайдено! Це перша гра.");
+            player.ResetStateAfterDeath();
         }
+
+        _loadedPosition = new Vector3(data.posX, data.posY, data.posZ);
+        _loadedHealth = data.currentHealth;
+        _shouldLoadPosition = true;
+
+        Debug.Log($"[SaveManager] Дані завантажено! Чекаємо переходу в сцену {data.currentScene}, щоб поставити Айвена на {_loadedPosition}");
     }
 
     // 3. Для кнопки "Грати" в головному меню
     public void OnPlayButtonClicked()
     {
-        if (File.Exists(saveFilePath))
+        string targetScene = newGameScene;
+
+        try
         {
-            string json = File.ReadAllText(saveFilePath);
-            PlayerData data = JsonUtility.FromJson<PlayerData>(json);
+            string fileToRead = File.Exists(SaveFilePath) ? SaveFilePath : (File.Exists(BackupFilePath) ? BackupFilePath : null);
+            if (fileToRead != null)
+            {
+                string json = File.ReadAllText(fileToRead);
+                PlayerData data = JsonUtility.FromJson<PlayerData>(json);
 
-            LoadGame();
+                if (data != null && !string.IsNullOrEmpty(data.currentScene))
+                {
+                    targetScene = data.currentScene;
+                }
 
-            Debug.Log($"Завантажуємо збережену гру. Сцена: {data.currentScene}");
-            LoadingScreenManager.Instance.LoadScene(data.currentScene);
+                LoadGame();
+                Debug.Log($"[SaveManager] Завантажуємо збережену гру. Сцена: {targetScene}");
+            }
+            else
+            {
+                Debug.Log("[SaveManager] Збережень немає. Починаємо нову гру!");
+            }
+        }
+        catch (System.Exception ex)
+        {
+            Debug.LogError($"[SaveManager] Помилка запуску гри за збереженням: {ex.Message}. Завантажуємо нову гру.");
+            targetScene = newGameScene;
+        }
+
+        if (LoadingScreenManager.Instance != null)
+        {
+            LoadingScreenManager.Instance.LoadScene(targetScene);
         }
         else
         {
-            Debug.Log("Збережень немає. Починаємо нову гру!");
-            LoadingScreenManager.Instance.LoadScene(newGameScene);
+            UnityEngine.SceneManagement.SceneManager.LoadScene(targetScene);
         }
     }
 
@@ -220,33 +318,36 @@ public class SaveManager : MonoBehaviour
                     hpScript.LoadSavedHealth(_loadedHealth);
                 }
 
-                Debug.Log("Айвена успішно телепортовано на збережену позицію з відновленим ХП!");
+                Debug.Log("[SaveManager] Айвена успішно телепортовано на збережену позицію з відновленим ХП!");
             }
             else
             {
-                Debug.LogWarning("Сцена завантажилась, але Айвена з тегом 'Player' не знайдено!");
+                Debug.LogWarning("[SaveManager] Сцена завантажилась, але Айвена з тегом 'Player' не знайдено!");
             }
 
             _shouldLoadPosition = false;
         }
     }
 
-
-
     // Цей тег створює кнопку прямо в меню скрипта в Інспекторі!
     [ContextMenu("Знищити Сейв")]
     public void DeleteSaveFile()
     {
-        string pathForDelete = Application.persistentDataPath + "/save.json";
-
-        if (File.Exists(pathForDelete))
+        try
         {
-            File.Delete(pathForDelete);
-            Debug.LogWarning("Файл збереження знищено! Наступний запуск буде як уперше.");
+            if (File.Exists(SaveFilePath))
+            {
+                File.Delete(SaveFilePath);
+            }
+            if (File.Exists(BackupFilePath))
+            {
+                File.Delete(BackupFilePath);
+            }
+            Debug.LogWarning("[SaveManager] Файли збереження знищено! Наступний запуск буде як уперше.");
         }
-        else
+        catch (System.Exception ex)
         {
-            Debug.Log($"Сейву і так немає за шляхом: {pathForDelete}");
+            Debug.LogError($"[SaveManager] Помилка видалення файлів збереження: {ex.Message}");
         }
 
         if (playerStats != null)
@@ -257,7 +358,10 @@ public class SaveManager : MonoBehaviour
             playerStats.chaosPoints = 0;
         }
 
-        SessionDeadEnemies.Clear();
+        if (SessionDeadEnemies != null)
+        {
+            SessionDeadEnemies.Clear();
+        }
 
         if (Application.isPlaying && MissionManager.Instance != null)
         {
