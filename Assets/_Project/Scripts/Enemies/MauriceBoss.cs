@@ -84,14 +84,38 @@ public class MauriceBoss : MonoBehaviour
     private Coroutine _currentTeleportCoroutine;
     private bool _isFightStarted = false;
     private SpriteRenderer _bossSprite;
-    private float _knockbackTimer = 0f;
-    private int _comboHits = 0;
-    private float _lastHitTime = 0f;
-    private float _stunTimer;
     private bool _isLevitating = true;
     private float _originalBaseY;
+
     private readonly List<EntityHealth> _activeMinions = new List<EntityHealth>();
     private readonly List<EntityHealth> _activeCrystals = new List<EntityHealth>();
+
+    private Dictionary<BossPhase, IBossPhaseState> _states;
+    private IBossPhaseState _currentState;
+
+    // Публічні властивості для класів фаз (IBossPhaseState)
+    public EntityHealth Health => _health;
+    public bool IsActionLocked => _isActionLocked;
+    public float ExplosionInterval => explosionInterval;
+    public float Phase2ExplosionInterval => phase2ExplosionInterval;
+    public float KnockbackCooldown => knockbackCooldown;
+    public int Phase2SkeletonsCount => phase2SkeletonsCount;
+    public int BossPatienceHits => bossPatienceHits;
+    public float Phase3ExplosionInterval => phase3ExplosionInterval;
+    public float StunDuration => stunDuration;
+
+    private void Awake()
+    {
+        _states = new Dictionary<BossPhase, IBossPhaseState>
+        {
+            { BossPhase.Scout, new MauricePhaseScout() },
+            { BossPhase.Knockback, new MauricePhaseKnockback() },
+            { BossPhase.Shield, new MauricePhaseShield() },
+            { BossPhase.Stunned, new MauricePhaseStunned() },
+            { BossPhase.LastBreath, new MauricePhaseLastBreath() },
+            { BossPhase.Defeated, new MauricePhaseDefeated() }
+        };
+    }
 
     private void Start()
     {
@@ -108,6 +132,10 @@ public class MauriceBoss : MonoBehaviour
 
         if (interactComponent != null) interactComponent.enabled = false;
 
+        _currentState = _states.TryGetValue(currentPhase, out IBossPhaseState initialState)
+            ? initialState
+            : _states[BossPhase.Scout];
+
         StartCoroutine(StartFightRoutine());
     }
 
@@ -122,28 +150,8 @@ public class MauriceBoss : MonoBehaviour
             transform.position = new Vector3(transform.position.x, newY, transform.position.z);
         }
 
-        // МАШИНА СТАНІВ
-        switch (currentPhase)
-        {
-            case BossPhase.Scout:
-                Phase1_ScoutLogic();
-                break;
-            case BossPhase.Knockback:
-                Phase2_KnockbackLogic();
-                break;
-            case BossPhase.Shield:
-                Phase3_ShieldLogic();
-                break;
-            case BossPhase.Stunned:
-                Phase4_StunLogic();
-                break;
-            case BossPhase.LastBreath:
-                Phase5_LastBreathLogic();
-                break;
-            case BossPhase.Defeated:
-                FlipTowardsPlayer();
-                break;
-        }
+        // МАШИНА СТАНІВ (State Pattern)
+        _currentState?.UpdateState(this);
     }
 
     private IEnumerator StartFightRoutine()
@@ -157,22 +165,60 @@ public class MauriceBoss : MonoBehaviour
 
         _teleportTimer = teleportInterval;
         _explosionTimer = explosionInterval;
-        SpawnSkeletons(initialSkeletonsCount); ;
+        SpawnSkeletons(initialSkeletonsCount);
 
         _isFightStarted = true;
     }
 
-    // ЛОГІКА ФАЗ
-    #region PHASE 1: SCOUT
-    // ФАЗА 1: РОЗВІДКА
-    private void SpawnSkeletons(int count)
+    // ЗАГАЛЬНІ ДОПОМІЖНІ МЕТОДИ ДЛЯ СТАНІВ
+    public void SetExplosionTimer(float interval)
+    {
+        _explosionTimer = interval;
+    }
+
+    public void TickExplosionTimer(float resetInterval)
+    {
+        _explosionTimer -= Time.deltaTime;
+        if (_explosionTimer <= 0)
+        {
+            SpawnExplosionUnderPlayer();
+            _explosionTimer = resetInterval;
+        }
+    }
+
+    public void TickTeleportTimer()
+    {
+        _teleportTimer -= Time.deltaTime;
+        if (_teleportTimer <= 0)
+        {
+            _currentTeleportCoroutine = StartCoroutine(TeleportRoutine());
+            _teleportTimer = teleportInterval;
+        }
+    }
+
+    public void TickBurstExplosionTimer()
+    {
+        _explosionTimer -= Time.deltaTime;
+        if (_explosionTimer <= 0)
+        {
+            StartCoroutine(BurstExplosionRoutine());
+            _explosionTimer = phase5ExplosionInterval;
+        }
+    }
+
+    public void ShowHealthUI()
+    {
+        if (bossHealthUI != null) bossHealthUI.ShowUI();
+    }
+
+    // ЛОГІКА СПАВНУ ТА ТЕЛЕПОРТІВ
+    public void SpawnSkeletons(int count)
     {
         Debug.Log($"<color=orange>Моріс призиває {count} міньйонів!</color>");
 
-        // Спочатку анімація
         if (_health.anim != null) _health.anim.SetTrigger("CastSummon");
 
-        System.Collections.Generic.List<Transform> availablePoints = new System.Collections.Generic.List<Transform>(skeletonSpawnPoints);
+        List<Transform> availablePoints = new List<Transform>(skeletonSpawnPoints);
 
         for (int i = 0; i < count; i++)
         {
@@ -209,27 +255,6 @@ public class MauriceBoss : MonoBehaviour
         }
     }
 
-    private void Phase1_ScoutLogic()
-    {
-        if (_isActionLocked) return;
-
-        // 1. Логіка Вибухів
-        _explosionTimer -= Time.deltaTime;
-        if (_explosionTimer <= 0)
-        {
-            SpawnExplosionUnderPlayer();
-            _explosionTimer = explosionInterval;
-        }
-
-        // 2. Логіка Телепорту
-        _teleportTimer -= Time.deltaTime;
-        if (_teleportTimer <= 0)
-        {
-            _currentTeleportCoroutine = StartCoroutine(TeleportRoutine());
-            _teleportTimer = teleportInterval;
-        }
-    }
-
     private void SpawnExplosionUnderPlayer()
     {
         if (_playerTransform == null || explosionPrefab == null) return;
@@ -244,10 +269,8 @@ public class MauriceBoss : MonoBehaviour
         // Чекаємо 0.4 секунд (поки Моріс замахується)
         yield return new WaitForSeconds(0.4f);
 
-        // Захист на випадок, якщо гравець кудись зник під час касту
         if (_playerTransform == null) yield break;
 
-        // Тільки тепер беремо свіжі координати Айвена і спавнимо вибух!
         Vector3 spawnPos = _playerTransform.position + new Vector3(0, explosionYOffset, 0);
         Instantiate(explosionPrefab, spawnPos, Quaternion.identity);
     }
@@ -287,37 +310,10 @@ public class MauriceBoss : MonoBehaviour
 
         _isActionLocked = false; // Розблоковуємо Моріса
     }
-    #endregion
 
-    #region PHASE 2: KNOCKBACK
-    private void Phase2_KnockbackLogic()
+    // ФАЗА 2: ВІДШТОВХУВАННЯ
+    public void CastKnockback()
     {
-        // Таймер кулдауну відштовхування йде незалежно ні від чого
-        if (_knockbackTimer > 0) _knockbackTimer -= Time.deltaTime;
-
-        if (_isActionLocked) return;
-
-        // 1. Вибухи (стають частішими)
-        _explosionTimer -= Time.deltaTime;
-        if (_explosionTimer <= 0)
-        {
-            SpawnExplosionUnderPlayer();
-            _explosionTimer = phase2ExplosionInterval;
-        }
-
-        // 2. Телепорти
-        _teleportTimer -= Time.deltaTime;
-        if (_teleportTimer <= 0)
-        {
-            _currentTeleportCoroutine = StartCoroutine(TeleportRoutine());
-            _teleportTimer = teleportInterval;
-        }
-    }
-
-    private void CastKnockback()
-    {
-        if (_knockbackTimer > 0) return;
-
         Debug.Log("<color=cyan>Моріс кастує ВІДШТОВХУВАННЯ!</color>");
 
         if (_health.anim != null) _health.anim.SetTrigger("CastSummon");
@@ -341,7 +337,6 @@ public class MauriceBoss : MonoBehaviour
                     Vector2 pushVector = new Vector2(pushDirX, 0f);
                     rb.AddForce(pushVector * knockbackForce, ForceMode2D.Impulse);
 
-                    // Перевірка на FlightLayer і зміна шару для польоту
                     int originalLayer = hit.gameObject.layer;
                     int flightLayerIndex = LayerMask.NameToLayer(flightLayerName);
 
@@ -354,29 +349,28 @@ public class MauriceBoss : MonoBehaviour
                 }
             }
         }
-
-        _knockbackTimer = knockbackCooldown;
     }
 
-    // Корутина оглушення гравця
     private IEnumerator StunPlayerRoutine(PlayerController pc, EntityHealth pHealth, int originalLayer, float duration)
     {
         pc.canMove = false;
 
-        // Робимо гравця невразливим до вибухів/ударів під час польоту
         if (pHealth != null) pHealth.isInvincible = true;
 
         yield return new WaitForSeconds(duration);
 
         pc.canMove = true;
 
-        // Повертаємо нормальну фізику та можливість отримувати урон
         pc.gameObject.layer = originalLayer;
         if (pHealth != null) pHealth.isInvincible = false;
     }
-    #endregion
 
-    #region PHASE 3: SHIELD
+    // ФАЗА 3: ЩИТ
+    public void StartPhase3Setup()
+    {
+        StartCoroutine(Phase3SetupRoutine());
+    }
+
     private IEnumerator Phase3SetupRoutine()
     {
         _isActionLocked = true;
@@ -412,7 +406,6 @@ public class MauriceBoss : MonoBehaviour
                 Rigidbody2D rb = hit.GetComponent<Rigidbody2D>();
                 if (rb != null)
                 {
-                    // Відкидаємо гравця в сторону
                     float pushDirX = hit.transform.position.x > transform.position.x ? 1f : -1f;
                     Vector2 pushVector = new Vector2(pushDirX, 0.5f).normalized;
 
@@ -442,7 +435,7 @@ public class MauriceBoss : MonoBehaviour
         _isActionLocked = false;
     }
 
-    private bool AreCrystalsDead()
+    public bool AreCrystalsDead()
     {
         for (int i = _activeCrystals.Count - 1; i >= 0; i--)
         {
@@ -456,62 +449,42 @@ public class MauriceBoss : MonoBehaviour
         return _activeCrystals.Count == 0;
     }
 
-    private void Phase3_ShieldLogic()
+    public void BreakShieldAndStun()
     {
-        if (_isActionLocked) return;
+        if (shieldVFX != null) shieldVFX.SetActive(false);
+        _health.isInvincible = false;
 
-        // 1. Шалений спам вибухами
-        _explosionTimer -= Time.deltaTime;
-        if (_explosionTimer <= 0)
-        {
-            SpawnExplosionUnderPlayer();
-            _explosionTimer = phase3ExplosionInterval;
-        }
+        Rigidbody2D rb = GetComponent<Rigidbody2D>();
+        if (rb != null) rb.constraints = RigidbodyConstraints2D.FreezeRotation;
 
-        // 2. Перевіряємо умову перемоги в цій фазі
-        if (AreCrystalsDead())
-        {
-            // Якщо всі 4 кристали розбиті - щит падає
-            if (shieldVFX != null) shieldVFX.SetActive(false);
-            _health.isInvincible = false;
-
-            Rigidbody2D rb = GetComponent<Rigidbody2D>();
-            if (rb != null) rb.constraints = RigidbodyConstraints2D.FreezeRotation;
-
-            ChangePhase(BossPhase.Stunned);
-        }
-    }
-    #endregion
-
-    #region PHASE 4: STUNNED
-    private void Phase4_StunLogic()
-    {
-        _stunTimer -= Time.deltaTime;
-
-        if (_stunTimer <= 0)
-        {
-            ChangePhase(BossPhase.LastBreath);
-        }
+        ChangePhase(BossPhase.Stunned);
     }
 
-    // Стан
+    // ФАЗА 4: ОГЛУШЕННЯ
+    public void StartFallToGround()
+    {
+        StartCoroutine(FallToGroundRoutine());
+    }
+
     private IEnumerator FallToGroundRoutine()
     {
         _isLevitating = false;
         _originalBaseY = _baseYPos;
         Collider2D col = GetComponent<Collider2D>();
 
-        // Опускаємо боса, поки він не торкнеться шару землі
         while (col != null && !col.IsTouchingLayers(groundLayer))
         {
             transform.Translate(Vector3.down * fallSpeed * Time.deltaTime);
             yield return null;
         }
     }
-    #endregion
 
-    #region PHASE 5: LAST BREATH
-    // ПІДЙОМ ТА СТАРТ ФІНАЛУ
+    // ФАЗА 5: ОСТАННІЙ ПОДИХ
+    public void StartRiseToAir()
+    {
+        StartCoroutine(RiseToAirRoutine());
+    }
+
     private IEnumerator RiseToAirRoutine()
     {
         while (transform.position.y < _originalBaseY)
@@ -531,28 +504,6 @@ public class MauriceBoss : MonoBehaviour
         _teleportTimer = teleportInterval;
     }
 
-    private void Phase5_LastBreathLogic()
-    {
-        if (_isActionLocked) return;
-
-        // 1. Телепорт (Повертається звичний режим стрибків)
-        _teleportTimer -= Time.deltaTime;
-        if (_teleportTimer <= 0)
-        {
-            _currentTeleportCoroutine = StartCoroutine(TeleportRoutine());
-            _teleportTimer = teleportInterval;
-        }
-
-        // 2. Серійні вибухи (Потрійні)
-        _explosionTimer -= Time.deltaTime;
-        if (_explosionTimer <= 0)
-        {
-            StartCoroutine(BurstExplosionRoutine());
-            _explosionTimer = phase5ExplosionInterval;
-        }
-    }
-
-    // Мега-Відштовхування (на початку 5 фази)
     private void CastMegaKnockback()
     {
         Debug.Log("<color=red>Моріс лютує! МЕГА-ВІДШТОВХУВАННЯ!</color>");
@@ -571,7 +522,7 @@ public class MauriceBoss : MonoBehaviour
             if (hit.CompareTag("Player"))
             {
                 EntityHealth playerHealth = hit.GetComponent<EntityHealth>();
-                if (playerHealth != null) playerHealth.TakeDamage(knockbackDamage * 2); // Подвійний урон!
+                if (playerHealth != null) playerHealth.TakeDamage(knockbackDamage * 2);
 
                 Rigidbody2D rb = hit.GetComponent<Rigidbody2D>();
                 PlayerController pc = hit.GetComponent<PlayerController>();
@@ -591,7 +542,6 @@ public class MauriceBoss : MonoBehaviour
         }
     }
 
-    // Спавн Фінальної Армії
     private void SpawnFinalArmy()
     {
         SpawnSkeletons(phase5NormalSkeletons);
@@ -616,7 +566,6 @@ public class MauriceBoss : MonoBehaviour
         }
     }
 
-    // Потрійний вибух
     private IEnumerator BurstExplosionRoutine()
     {
         if (_health.anim != null) _health.anim.SetTrigger("CastAttack");
@@ -633,11 +582,34 @@ public class MauriceBoss : MonoBehaviour
         }
     }
 
+    // ФІНАЛ: ПОРАЗКА
+    public void EnterDefeatedState()
+    {
+        _isActionLocked = true;
+        _isLevitating = false;
 
-    #endregion
+        KillAllSkeletons();
 
-    // Допоміжний метод: фліп на гравця
-    private void FlipTowardsPlayer()
+        if (BossArenaTrigger.Instance != null) BossArenaTrigger.Instance.RestoreArenaAfterFight();
+
+        if (defeatTeleportPoint != null)
+        {
+            transform.position = defeatTeleportPoint.position;
+        }
+
+        Rigidbody2D rb = GetComponent<Rigidbody2D>();
+        if (rb != null)
+        {
+            rb.linearVelocity = Vector2.zero;
+            rb.constraints = RigidbodyConstraints2D.FreezeAll;
+        }
+
+        gameObject.layer = LayerMask.NameToLayer("Interactable");
+        if (interactComponent != null) interactComponent.enabled = true;
+    }
+
+    // ДОПОМІЖНІ МЕТОДИ
+    public void FlipTowardsPlayer()
     {
         if (_playerTransform == null) return;
 
@@ -647,8 +619,7 @@ public class MauriceBoss : MonoBehaviour
         transform.localScale = newScale;
     }
 
-    // Допоміжний метод: вбити всіх міньйонів
-    private void KillAllSkeletons()
+    public void KillAllSkeletons()
     {
         for (int i = _activeMinions.Count - 1; i >= 0; i--)
         {
@@ -661,8 +632,7 @@ public class MauriceBoss : MonoBehaviour
         _activeMinions.Clear();
     }
 
-    // Допоміжний метод: перевірити, чи всі міньйони мертві
-    private bool AreSkeletonsDead()
+    public bool AreSkeletonsDead()
     {
         for (int i = _activeMinions.Count - 1; i >= 0; i--)
         {
@@ -676,7 +646,6 @@ public class MauriceBoss : MonoBehaviour
         return _activeMinions.Count == 0;
     }
 
-    // Допоміжний метод: граємо ефект телепортації
     private void PlayTeleportEffect(Vector3 spawnPosition)
     {
         if (teleportVFXPrefab != null)
@@ -685,80 +654,18 @@ public class MauriceBoss : MonoBehaviour
         }
     }
 
-
     // ОБРОБКА УРОНУ ТА ЗМІНА ФАЗ
-
     private void HandleHit(int damage, bool isCritical)
     {
         if (_health == null) return;
-
-        // ТРЮК З 99%
-        if (currentPhase == BossPhase.Scout)
-        {
-            _health.SetHealth(Mathf.RoundToInt(_health.stats.maxHealth * 0.99f));
-
-            ChangePhase(BossPhase.Knockback);
-            return;
-        }
-
-        float hpPercent = (float)_health.currentHealth / _health.stats.maxHealth;
-
-        if (currentPhase == BossPhase.Knockback)
-        {
-            if (hpPercent <= 0.5f)
-            {
-                _health.SetHealth(Mathf.RoundToInt(_health.stats.maxHealth * 0.5f));
-
-                ChangePhase(BossPhase.Shield);
-                _health.isInvincible = true;
-            }
-            else
-            {
-                // СИСТЕМА ТЕРПІННЯ (По ударах)
-
-                // Якщо Айвен відбіг і не бив більше 2 секунд - бос заспокоюється
-                if (Time.time - _lastHitTime > 2.0f) _comboHits = 0;
-
-                _lastHitTime = Time.time;
-                _comboHits++;
-
-                // Якщо бос не на кулдауні відкидання
-                if (_knockbackTimer <= 0)
-                {
-                    // Ситуація 1: Скелетів немає (Паніка)
-                    if (AreSkeletonsDead())
-                    {
-                        CastKnockback();
-                        SpawnSkeletons(phase2SkeletonsCount);
-                        _comboHits = 0;
-                    }
-                    // Ситуація 2: Скелети є, але Айвен нахабніє (наніс 3 удари)
-                    else if (_comboHits >= bossPatienceHits)
-                    {
-                        CastKnockback();
-                        _comboHits = 0;
-                    }
-                }
-            }
-        }
-
-        // ТРЮК З 1%
-        if (currentPhase == BossPhase.LastBreath)
-        {
-            if (hpPercent <= 0.02f || _health.currentHealth <= 1)
-            {
-                int onePercent = Mathf.Max(1, Mathf.RoundToInt(_health.stats.maxHealth * 0.01f));
-                _health.SetHealth(onePercent);
-                _health.isInvincible = true;
-
-                ChangePhase(BossPhase.Defeated);
-            }
-        }
+        _currentState?.OnBossHit(this, damage, isCritical);
     }
 
-    private void ChangePhase(BossPhase newPhase)
+    public void ChangePhase(BossPhase newPhase)
     {
         if (currentPhase == newPhase) return;
+
+        _currentState?.ExitState(this);
 
         if (_currentTeleportCoroutine != null) StopCoroutine(_currentTeleportCoroutine);
         _isActionLocked = false;
@@ -771,58 +678,11 @@ public class MauriceBoss : MonoBehaviour
             BossArenaTrigger.Instance.IgnitePhaseSkull((int)newPhase);
         }
 
-        if (newPhase == BossPhase.Knockback)
-        {
-            _explosionTimer = phase2ExplosionInterval;
-            CastKnockback();
-            if (BossArenaTrigger.Instance != null) BossArenaTrigger.Instance.FlashChandeliers();
-            if (bossHealthUI != null) bossHealthUI.ShowUI();
-        }
-        else if (newPhase == BossPhase.Shield)
-        {
-            StartCoroutine(Phase3SetupRoutine());
-        }
-        else if (newPhase == BossPhase.Stunned)
-        {
-            _stunTimer = stunDuration;
-
-            KillAllSkeletons();
-
-            StartCoroutine(FallToGroundRoutine());
-        }
-        else if (newPhase == BossPhase.LastBreath)
-        {
-            StartCoroutine(RiseToAirRoutine());
-        }
-        else if (newPhase == BossPhase.Defeated)
-        {
-            _isActionLocked = true;
-            _isLevitating = false;
-
-            KillAllSkeletons();
-
-            if (BossArenaTrigger.Instance != null) BossArenaTrigger.Instance.RestoreArenaAfterFight();
-
-            if (defeatTeleportPoint != null)
-            {
-                transform.position = defeatTeleportPoint.position;
-            }
-
-            Rigidbody2D rb = GetComponent<Rigidbody2D>();
-            if (rb != null)
-            {
-                rb.linearVelocity = Vector2.zero;
-                rb.constraints = RigidbodyConstraints2D.FreezeAll;
-            }
-
-            gameObject.layer = LayerMask.NameToLayer("Interactable");
-            if (interactComponent != null) interactComponent.enabled = true;
-        }
+        _currentState = _states[newPhase];
+        _currentState.EnterState(this);
     }
 
     // МЕТОДИ ДЛЯ ФІНАЛЬНОГО ДІАЛОГУ (ВИБОРИ)
-
-    // ВИБІР 1: ПОМИЛУВАТИ
     public void SpareBoss()
     {
         Debug.Log("<color=green>Гравець обрав: ПОМИЛУВАТИ.</color>");
@@ -832,45 +692,35 @@ public class MauriceBoss : MonoBehaviour
 
     private IEnumerator SpareRoutine()
     {
-        // 1. Граємо ефект телепорту (ніби він тікає)
         PlayTeleportEffect(transform.position);
-        
-        // 2. Ховаємо Моріса і вимикаємо діалог
+
         if (_bossSprite != null) _bossSprite.enabled = false;
         if (interactComponent != null) interactComponent.enabled = false;
 
-        // Ховаємо ХП бар боса
         if (bossHealthUI != null) bossHealthUI.HideUI();
 
         yield return new WaitForSeconds(0.5f);
 
-        // 3. Відкриваємо стіни арени
         if (BossArenaTrigger.Instance != null) BossArenaTrigger.Instance.UnlockArenaWalls();
-       
-        Destroy(gameObject, 1f); 
+
+        Destroy(gameObject, 1f);
     }
 
-    // ВИБІР 2: ВБИТИ
     public void ExecuteBoss()
     {
         Debug.Log("<color=red>Гравець обрав: ВБИТИ.</color>");
         if (playerStats != null) playerStats.AddLawPoints(1);
 
-        // 1. Знімаємо сюжетне безсмертя і наносимо фатальний удар
         _health.isInvincible = false;
         _health.TakeDamage(9999);
 
         if (bossHealthUI != null) bossHealthUI.HideUI();
-
-        // 2. Вимикаємо компонент діалогу, щоб не можна було говорити з трупом
         if (interactComponent != null) interactComponent.enabled = false;
 
-        // 3. Відкриваємо стіни арени
         if (BossArenaTrigger.Instance != null) BossArenaTrigger.Instance.UnlockArenaWalls();
     }
 
     // СИСТЕМА ДІАЛОГІВ (ПІДПИСКА НА ПОДІЇ)
-
     private void OnEnable()
     {
         DialogueManager.OnDialogueActionTriggered += HandleDialogueAction;
@@ -883,7 +733,6 @@ public class MauriceBoss : MonoBehaviour
 
     private void HandleDialogueAction(string actionId)
     {
-        // Якщо це наші кодові слова - запускаємо відповідні кінцівки
         if (actionId == "SpareBoss")
         {
             SpareBoss();
