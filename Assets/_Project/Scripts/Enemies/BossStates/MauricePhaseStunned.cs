@@ -1,8 +1,6 @@
 using UnityEngine;
 
-/// <summary>
-/// Фаза 4: Оглушення — щит знято, бос падає на землю і вразливий протягом stunDuration секунд.
-/// </summary>
+// Фаза 4: Оглушення — щит знято, бос падає на землю і вразливий протягом stunDuration секунд
 public class MauricePhaseStunned : IBossPhaseState
 {
     private float _stunTimer;

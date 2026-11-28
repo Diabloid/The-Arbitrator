@@ -1,9 +1,7 @@
 using System.Collections;
 using UnityEngine;
 
-/// <summary>
-/// Рольова стратегія здоров'я гравця: i-frames перекату, шейк камери, стан болю та Game Over.
-/// </summary>
+// Рольова стратегія здоров'я гравця: i-frames перекату, шейк камери, стан болю та Game Over
 public class PlayerHealthRole : IHealthRole
 {
     private readonly PlayerController _playerController;

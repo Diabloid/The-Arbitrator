@@ -1,9 +1,7 @@
 using BehaviorTree;
 using UnityEngine;
 
-/// <summary>
-/// Рольова стратегія здоров'я ворогів та об'єктів: щитовий блок, гіперброня, плаваючий HP-бар, лут і трекінг смертей.
-/// </summary>
+// Рольова стратегія здоров'я ворогів та об'єктів: щитовий блок, гіперброня, плаваючий HP-бар, лут і трекінг смертей
 public class EnemyHealthRole : IHealthRole
 {
     private EntityHealth _owner;

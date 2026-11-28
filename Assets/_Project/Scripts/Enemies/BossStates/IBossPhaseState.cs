@@ -1,6 +1,4 @@
-/// <summary>
-/// Інтерфейс фази боса Моріса (State Pattern).
-/// </summary>
+// Інтерфейс фази боса Моріса (State Pattern)
 public interface IBossPhaseState
 {
     void EnterState(MauriceBoss boss);

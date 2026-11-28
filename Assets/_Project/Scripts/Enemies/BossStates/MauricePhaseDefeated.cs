@@ -1,6 +1,4 @@
-/// <summary>
-/// Фінал: Поразка — бос переходить у стан діалогового NPC для вибору долі (помилувати / стратити).
-/// </summary>
+// Фінал: Поразка — бос переходить у стан діалогового NPC для вибору долі (помилувати / стратити)
 public class MauricePhaseDefeated : IBossPhaseState
 {
     public void EnterState(MauriceBoss boss)

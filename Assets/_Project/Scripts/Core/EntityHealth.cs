@@ -1,9 +1,7 @@
 ﻿using UnityEngine;
 
-/// <summary>
-/// Фасад здоров'я сутності на сцені та префабах (зберігає серіалізовані поля і GUID).
-/// Делегує специфічну поведінку ролі гравця (PlayerHealthRole) або ворога (EnemyHealthRole).
-/// </summary>
+// Фасад здоров'я сутності на сцені та префабах (зберігає серіалізовані поля і GUID).
+// Делегує специфічну поведінку ролі гравця (PlayerHealthRole) або ворога (EnemyHealthRole).
 public class EntityHealth : HealthBase
 {
     [Header("Візуал Блоку (Вороги)")]

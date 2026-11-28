@@ -1,8 +1,6 @@
 using UnityEngine;
 
-/// <summary>
-/// Фаза 2: Відштовхування — активний бій із системою терпіння до комбо-ударів та відкиданням (99% - 50% HP).
-/// </summary>
+// Фаза 2: Відштовхування — активний бій із системою терпіння до комбо-ударів та відкиданням (99% - 50% HP)
 public class MauricePhaseKnockback : IBossPhaseState
 {
     private float _knockbackTimer = 0f;

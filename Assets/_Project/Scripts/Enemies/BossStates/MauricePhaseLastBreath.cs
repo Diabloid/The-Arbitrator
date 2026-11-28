@@ -1,8 +1,6 @@
 using UnityEngine;
 
-/// <summary>
-/// Фаза 5: Останній подих — підйом у повітря, мега-відкидання, фінальна армія та серійні вибухи.
-/// </summary>
+// Фаза 5: Останній подих — підйом у повітря, мега-відкидання, фінальна армія та серійні вибухи
 public class MauricePhaseLastBreath : IBossPhaseState
 {
     public void EnterState(MauriceBoss boss)

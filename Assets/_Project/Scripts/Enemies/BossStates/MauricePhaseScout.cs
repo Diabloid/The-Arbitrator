@@ -1,6 +1,4 @@
-/// <summary>
-/// Фаза 1: Розвідка — бос левітує, телепортується й спавнить початкових скелетів до першого удару.
-/// </summary>
+// Фаза 1: Розвідка — бос левітує, телепортується й спавнить початкових скелетів до першого удару
 public class MauricePhaseScout : IBossPhaseState
 {
     public void EnterState(MauriceBoss boss) { }

@@ -1,6 +1,4 @@
-/// <summary>
-/// Фаза 3: Щит — бос у центрі арени під неуразливим бар'єром, чекає знищення 4 магічних кристалів.
-/// </summary>
+// Фаза 3: Щит — бос у центрі арени під неуразливим бар'єром, чекає знищення 4 магічних кристалів
 public class MauricePhaseShield : IBossPhaseState
 {
     public void EnterState(MauriceBoss boss)
