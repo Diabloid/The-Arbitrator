@@ -14,6 +14,7 @@ public class PlayerInteractor : MonoBehaviour
     private GameObject _currentPromptObj;
     private TextMeshProUGUI _promptText;
     private IInteractable _currentTarget;
+    private readonly Collider2D[] _interactBuffer = new Collider2D[16];
 
     void Start()
     {
@@ -41,14 +42,21 @@ public class PlayerInteractor : MonoBehaviour
 
     private void ScanForInteractables()
     {
-        Collider2D[] hitObjects = Physics2D.OverlapCircleAll(interactionPoint.position, interactionRadius, interactionLayer);
+        ContactFilter2D interactionFilter = new ContactFilter2D
+        {
+            useLayerMask = true,
+            layerMask = interactionLayer,
+            useTriggers = Physics2D.queriesHitTriggers
+        };
+        int hitCount = Physics2D.OverlapCircle(interactionPoint.position, interactionRadius, interactionFilter, _interactBuffer);
 
         IInteractable bestTarget = null;
         float closestDistance = float.MaxValue;
         Collider2D bestCollider = null;
 
-        foreach (Collider2D col in hitObjects)
+        for (int i = 0; i < hitCount; i++)
         {
+            Collider2D col = _interactBuffer[i];
             IInteractable interactable = col.GetComponent<IInteractable>();
             if (interactable == null) continue;
             Vector2 directionToTarget = col.transform.position - interactionPoint.position;

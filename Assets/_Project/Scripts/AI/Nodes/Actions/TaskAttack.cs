@@ -4,6 +4,8 @@ using BehaviorTree;
 public class TaskAttack : Node
 {
     private Animator _animator;
+    private Rigidbody2D _rb;
+    private EnemyCombat _combat;
     private Transform _lastTarget;
 
     private float _cooldownTime;
@@ -16,6 +18,11 @@ public class TaskAttack : Node
     public TaskAttack(Transform transform, CharacterStats stats, Animator animator, float cooldownTime, int attackVariations = 1, float firstAttackDelay = 0.4f)
     {
         _animator = animator;
+        if (_animator != null)
+        {
+            _rb = _animator.GetComponent<Rigidbody2D>();
+            _combat = _animator.GetComponent<EnemyCombat>();
+        }
         _cooldownTime = cooldownTime;
         _attackVariations = attackVariations;
         _firstAttackDelay = firstAttackDelay;
@@ -24,13 +31,12 @@ public class TaskAttack : Node
 
     public override NodeState Evaluate()
     {
-        Rigidbody2D rb = _animator.GetComponent<Rigidbody2D>();
-        if (rb != null)
+        if (_rb != null)
         {
-            if (rb.gravityScale == 0)
-                rb.linearVelocity = Vector2.zero;
+            if (_rb.gravityScale == 0)
+                _rb.linearVelocity = Vector2.zero;
             else
-                rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
+                _rb.linearVelocity = new Vector2(0f, _rb.linearVelocity.y);
         }
 
         if (_animator != null)
@@ -97,10 +103,9 @@ public class TaskAttack : Node
             _animator.ResetTrigger("Attack");
             _animator.SetTrigger("Attack");
 
-            EnemyCombat combat = _animator.GetComponent<EnemyCombat>();
-            if (combat != null)
+            if (_combat != null)
             {
-                combat.StartAttackWithFailsafe();
+                _combat.StartAttackWithFailsafe();
             }
         }
     }

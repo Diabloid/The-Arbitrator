@@ -103,19 +103,21 @@ public class DialogueManager : MonoBehaviour
     private IEnumerator TypeLine(string line)
     {
         _isTyping = true;
-        dialogueText.text = "";
+        dialogueText.text = line;
+        dialogueText.maxVisibleCharacters = 0;
+        dialogueText.ForceMeshUpdate();
 
-        int letterCount = 0;
+        int totalVisibleCharacters = dialogueText.textInfo.characterCount;
 
         AudioClip clipToPlay = (_currentNode.voiceSound != null) ? _currentNode.voiceSound : dialogueBlipSound;
         float basePitch = (_currentNode.voiceSound != null) ? _currentNode.voicePitch : 1f;
 
-        foreach (char c in line.ToCharArray())
+        for (int i = 1; i <= totalVisibleCharacters; i++)
         {
-            dialogueText.text += c;
-            letterCount++;
+            dialogueText.maxVisibleCharacters = i;
 
-            if (c != ' ' && letterCount % blipFrequency == 0)
+            char c = dialogueText.textInfo.characterInfo[i - 1].character;
+            if (c != ' ' && i % blipFrequency == 0)
             {
                 if (AudioManager.Instance != null && clipToPlay != null)
                 {
@@ -127,6 +129,7 @@ public class DialogueManager : MonoBehaviour
             yield return new WaitForSeconds(typingSpeed);
         }
 
+        dialogueText.maxVisibleCharacters = int.MaxValue;
         _isTyping = false;
         _isWaitingForInput = true;
     }
@@ -144,6 +147,7 @@ public class DialogueManager : MonoBehaviour
                 // 1. Якщо ще друкується - скіпаємо текст і одразу чекаємо дій
                 StopCoroutine(_typingCoroutine);
                 dialogueText.text = _currentFullLine;
+                dialogueText.maxVisibleCharacters = int.MaxValue;
                 _isTyping = false;
                 _isWaitingForInput = true;
             }

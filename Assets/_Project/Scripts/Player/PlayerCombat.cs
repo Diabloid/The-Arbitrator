@@ -30,10 +30,14 @@ public class PlayerCombat : MonoBehaviour
     private float comboResetTime = 1f;
 
     private PlayerController player;
+    private Rigidbody2D _playerRb;
+    private readonly Collider2D[] _hitEnemiesBuffer = new Collider2D[32];
+    private readonly List<Collider2D> _validEnemies = new List<Collider2D>(32);
 
     void Start()
     {
         player = GetComponent<PlayerController>();
+        _playerRb = GetComponent<Rigidbody2D>();
 
         if (stats == null)
         {
@@ -144,7 +148,10 @@ public class PlayerCombat : MonoBehaviour
         player.SetAttackingState(true);
 
         // Штовхаємо вниз
-        player.GetComponent<Rigidbody2D>().linearVelocity = Vector2.down * stats.plungeSpeed;
+        if (_playerRb != null)
+        {
+            _playerRb.linearVelocity = Vector2.down * stats.plungeSpeed;
+        }
 
         isPlunging = true;
         lastAirAttackTime = Time.time;
@@ -157,8 +164,10 @@ public class PlayerCombat : MonoBehaviour
         anim.SetTrigger("Impact");
         isPlunging = false;
 
-        Rigidbody2D rb = player.GetComponent<Rigidbody2D>();
-        rb.linearVelocity = Vector2.zero;
+        if (_playerRb != null)
+        {
+            _playerRb.linearVelocity = Vector2.zero;
+        }
 
         Debug.Log("BOOM! Приземлення!");
         DealDamage(stats.airAttackDamage, new Vector2(stats.plungeRadius * 2.5f, 1f));
@@ -184,13 +193,20 @@ public class PlayerCombat : MonoBehaviour
             CinemachineShake.Instance?.ShakeCamera(1f, 0.1f);
         }
 
-        Collider2D[] hitEnemies = Physics2D.OverlapBoxAll(point, boxSize, 0f, enemyLayers);
+        ContactFilter2D enemyFilter = new ContactFilter2D
+        {
+            useLayerMask = true,
+            layerMask = enemyLayers,
+            useTriggers = Physics2D.queriesHitTriggers
+        };
+        int hitCount = Physics2D.OverlapBox(point, boxSize, 0f, enemyFilter, _hitEnemiesBuffer);
 
         // 1. Фільтруємо ворогів за стінами
-        List<Collider2D> validEnemies = new List<Collider2D>();
+        _validEnemies.Clear();
 
-        foreach (Collider2D enemy in hitEnemies)
+        for (int i = 0; i < hitCount; i++)
         {
+            Collider2D enemy = _hitEnemiesBuffer[i];
             Vector2 playerPos = (Vector2)transform.position + Vector2.up * 0.5f;
             Vector2 enemyPos = (Vector2)enemy.transform.position + Vector2.up * 0.5f;
 
@@ -206,13 +222,13 @@ public class PlayerCombat : MonoBehaviour
 
             // Додаємо в список
             Debug.DrawLine(playerPos, enemyPos, Color.green, 2f);
-            validEnemies.Add(enemy);
+            _validEnemies.Add(enemy);
         }
 
         // 2. Логіка комбо та критів
         int finalBaseDamage = damage;
 
-        if (validEnemies.Count > 0)
+        if (_validEnemies.Count > 0)
         {
             if (player.isLunging) player.StopLunge();
             hitCombo++;
@@ -239,8 +255,9 @@ public class PlayerCombat : MonoBehaviour
         }
 
         // 3. Наносимо урон
-        foreach (Collider2D enemy in validEnemies)
+        for (int i = 0; i < _validEnemies.Count; i++)
         {
+            Collider2D enemy = _validEnemies[i];
             IDamageable damageable = enemy.GetComponent<IDamageable>();
             if (damageable != null)
             {
@@ -257,6 +274,8 @@ public class PlayerCombat : MonoBehaviour
                 damageable.TakeDamage(finalDamage, isCrit);
             }
         }
+
+        _validEnemies.Clear();
     }
 
     public void AnimationEvent_EndAttack()

@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+﻿using System.Collections.Generic;
+using UnityEngine;
 using UnityEngine.Audio;
 
 public class AudioManager : MonoBehaviour
@@ -10,8 +11,18 @@ public class AudioManager : MonoBehaviour
 
     [Header("SFX")]
     [SerializeField] private AudioMixerGroup sfxMixerGroup;
+    [SerializeField] private int initialSfxPoolSize = 20;
+
+    private struct ActiveAudioEntry
+    {
+        public AudioSource Source;
+        public float MinCheckTime;
+        public float MaxEndTime;
+    }
 
     private AudioClip _previousMusic;
+    private readonly Queue<AudioSource> _availableSfxSources = new Queue<AudioSource>();
+    private readonly List<ActiveAudioEntry> _playingSfxSources = new List<ActiveAudioEntry>(24);
 
     private void Awake()
     {
@@ -19,11 +30,62 @@ public class AudioManager : MonoBehaviour
         {
             Instance = this;
             DontDestroyOnLoad(gameObject);
+            InitializeSfxPool();
         }
         else
         {
             Destroy(gameObject);
             return;
+        }
+    }
+
+    private void InitializeSfxPool()
+    {
+        for (int i = 0; i < initialSfxPoolSize; i++)
+        {
+            _availableSfxSources.Enqueue(CreatePooledSource());
+        }
+    }
+
+    private AudioSource CreatePooledSource()
+    {
+        GameObject audioObj = new GameObject("PooledSFX");
+        audioObj.transform.SetParent(transform);
+
+        AudioSource source = audioObj.AddComponent<AudioSource>();
+        source.playOnAwake = false;
+        source.loop = false;
+        audioObj.SetActive(false);
+
+        return source;
+    }
+
+    private void Update()
+    {
+        if (_playingSfxSources.Count == 0) return;
+
+        float now = Time.unscaledTime;
+
+        for (int i = _playingSfxSources.Count - 1; i >= 0; i--)
+        {
+            ActiveAudioEntry entry = _playingSfxSources[i];
+            AudioSource source = entry.Source;
+
+            if (source == null)
+            {
+                _playingSfxSources.RemoveAt(i);
+                continue;
+            }
+
+            if ((now >= entry.MinCheckTime && !source.isPlaying) || now >= entry.MaxEndTime)
+            {
+                source.Stop();
+                source.clip = null;
+                source.gameObject.SetActive(false);
+
+                _playingSfxSources.RemoveAt(i);
+                _availableSfxSources.Enqueue(source);
+            }
         }
     }
 
@@ -67,25 +129,29 @@ public class AudioManager : MonoBehaviour
         }
     }
 
-    // Метод який створює тимчасовий об'єкт для звуку і сам його видаляє
+    // Отримує джерело звуку з пулу та повертає його після завершення програвання (0 B GC Alloc)
     private void SpawnAudioObject(AudioClip clip, float volume, float pitch)
     {
-        GameObject audioObj = new GameObject("TempAudio_" + clip.name);
-        audioObj.transform.SetParent(transform);
+        AudioSource source = _availableSfxSources.Count > 0
+            ? _availableSfxSources.Dequeue()
+            : CreatePooledSource();
 
-        AudioSource source = audioObj.AddComponent<AudioSource>();
-
+        source.gameObject.SetActive(true);
         source.clip = clip;
         source.volume = volume;
         source.pitch = pitch;
-
-        if (sfxMixerGroup != null)
-        {
-            source.outputAudioMixerGroup = sfxMixerGroup;
-        }
-
+        source.outputAudioMixerGroup = sfxMixerGroup;
         source.Play();
 
-        Destroy(audioObj, clip.length / pitch);
+        float safePitch = Mathf.Max(0.01f, Mathf.Abs(pitch));
+        float duration = clip.length / safePitch;
+        float now = Time.unscaledTime;
+
+        _playingSfxSources.Add(new ActiveAudioEntry
+        {
+            Source = source,
+            MinCheckTime = now + Mathf.Min(0.05f, duration),
+            MaxEndTime = now + duration + 0.25f
+        });
     }
 }

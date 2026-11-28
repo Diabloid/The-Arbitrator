@@ -1,5 +1,6 @@
 ﻿using UnityEngine;
 using System.Collections;
+using System.Collections.Generic;
 
 public class MauriceBoss : MonoBehaviour
 {
@@ -89,6 +90,8 @@ public class MauriceBoss : MonoBehaviour
     private float _stunTimer;
     private bool _isLevitating = true;
     private float _originalBaseY;
+    private readonly List<EntityHealth> _activeMinions = new List<EntityHealth>();
+    private readonly List<EntityHealth> _activeCrystals = new List<EntityHealth>();
 
     private void Start()
     {
@@ -200,7 +203,9 @@ public class MauriceBoss : MonoBehaviour
 
         if (skeletonPrefab != null)
         {
-            Instantiate(skeletonPrefab, spawnPos, Quaternion.identity);
+            GameObject minion = Instantiate(skeletonPrefab, spawnPos, Quaternion.identity);
+            EntityHealth minionHealth = minion.GetComponent<EntityHealth>();
+            if (minionHealth != null) _activeMinions.Add(minionHealth);
         }
     }
 
@@ -421,10 +426,16 @@ public class MauriceBoss : MonoBehaviour
         Debug.Log("<color=cyan>Моріс піднімає АБСОЛЮТНИЙ ЩИТ!</color>");
         if (_health.anim != null) _health.anim.SetTrigger("CastCrystal");
 
+        _activeCrystals.Clear();
         foreach (Transform pt in crystalSpawnPoints)
         {
             PlayTeleportEffect(pt.position);
-            if (crystalPrefab != null) Instantiate(crystalPrefab, pt.position, Quaternion.identity);
+            if (crystalPrefab != null)
+            {
+                GameObject crystal = Instantiate(crystalPrefab, pt.position, Quaternion.identity);
+                EntityHealth crystalHealth = crystal.GetComponent<EntityHealth>();
+                if (crystalHealth != null) _activeCrystals.Add(crystalHealth);
+            }
         }
 
         _explosionTimer = phase3ExplosionInterval;
@@ -433,17 +444,16 @@ public class MauriceBoss : MonoBehaviour
 
     private bool AreCrystalsDead()
     {
-        EntityHealth[] allEntities = FindObjectsByType<EntityHealth>(FindObjectsSortMode.None);
-        int aliveCrystals = 0;
-
-        foreach (var entity in allEntities)
+        for (int i = _activeCrystals.Count - 1; i >= 0; i--)
         {
-            if (entity.gameObject.name.Contains("Crystal") && entity.currentHealth > 0)
+            EntityHealth crystal = _activeCrystals[i];
+            if (crystal == null || crystal.currentHealth <= 0)
             {
-                aliveCrystals++;
+                _activeCrystals.RemoveAt(i);
             }
         }
-        return aliveCrystals == 0;
+
+        return _activeCrystals.Count == 0;
     }
 
     private void Phase3_ShieldLogic()
@@ -598,7 +608,12 @@ public class MauriceBoss : MonoBehaviour
         yield return new WaitForSeconds(0.5f);
         if (teleportVFXPrefab != null) Instantiate(teleportVFXPrefab, spawnPos - new Vector3(0, 0.8f, 0), Quaternion.identity);
         yield return new WaitForSeconds(0.4f);
-        if (prefab != null) Instantiate(prefab, spawnPos, Quaternion.identity);
+        if (prefab != null)
+        {
+            GameObject spawnedEntity = Instantiate(prefab, spawnPos, Quaternion.identity);
+            EntityHealth entityHealth = spawnedEntity.GetComponent<EntityHealth>();
+            if (entityHealth != null) _activeMinions.Add(entityHealth);
+        }
     }
 
     // Потрійний вибух
@@ -635,32 +650,30 @@ public class MauriceBoss : MonoBehaviour
     // Допоміжний метод: вбити всіх міньйонів
     private void KillAllSkeletons()
     {
-        EntityHealth[] allEntities = FindObjectsByType<EntityHealth>(FindObjectsSortMode.None);
-        foreach (var entity in allEntities)
+        for (int i = _activeMinions.Count - 1; i >= 0; i--)
         {
-            if ((entity.gameObject.name.Contains("Skeleton_01_Minion") || entity.gameObject.name.Contains("Skeleton_02_Minion")) && entity.currentHealth > 0)
-
+            EntityHealth minion = _activeMinions[i];
+            if (minion != null && minion.currentHealth > 0)
             {
-                entity.TakeDamage(9999);
+                minion.TakeDamage(9999);
             }
         }
+        _activeMinions.Clear();
     }
 
     // Допоміжний метод: перевірити, чи всі міньйони мертві
     private bool AreSkeletonsDead()
     {
-        EntityHealth[] allEntities = FindObjectsByType<EntityHealth>(FindObjectsSortMode.None);
-        int aliveSkeletons = 0;
-
-        foreach (var entity in allEntities)
+        for (int i = _activeMinions.Count - 1; i >= 0; i--)
         {
-            if ((entity.gameObject.name.Contains("Skeleton_01_Minion") || entity.gameObject.name.Contains("Skeleton_02_Minion")) && entity.currentHealth > 0)
+            EntityHealth minion = _activeMinions[i];
+            if (minion == null || minion.currentHealth <= 0)
             {
-                aliveSkeletons++;
+                _activeMinions.RemoveAt(i);
             }
         }
 
-        return aliveSkeletons == 0;
+        return _activeMinions.Count == 0;
     }
 
     // Допоміжний метод: граємо ефект телепортації
