@@ -32,7 +32,7 @@ public class PlayerHealthRole : IHealthRole
 
         if (_owner.currentHealth > 0 && _owner.anim != null)
         {
-            _owner.anim.SetTrigger("Hit");
+            _owner.anim.SetTrigger(GameConstants.AnimParams.Hit);
 
             if (_playerController != null)
             {

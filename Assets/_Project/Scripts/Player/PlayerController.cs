@@ -73,9 +73,9 @@ public class PlayerController : MonoBehaviour
 
         if (anim != null)
         {
-            anim.SetBool("IsRunning", horizontalInput != 0);
-            anim.SetBool("isGrounded", isGrounded);
-            anim.SetFloat("VerticalVelocity", isGrounded ? 0f : rb.linearVelocity.y);
+            anim.SetBool(GameConstants.AnimParams.IsRunning, horizontalInput != 0);
+            anim.SetBool(GameConstants.AnimParams.IsGrounded, isGrounded);
+            anim.SetFloat(GameConstants.AnimParams.VerticalVelocity, isGrounded ? 0f : rb.linearVelocity.y);
         }
 
         if (!CanControl)
@@ -119,7 +119,7 @@ public class PlayerController : MonoBehaviour
         if (anim != null)
         {
             bool isMoving = horizontalInput != 0;
-            anim.SetBool("IsRunning", isMoving);
+            anim.SetBool(GameConstants.AnimParams.IsRunning, isMoving);
         }
 
         // 3.1 Логіка "Койота"
@@ -180,7 +180,7 @@ public class PlayerController : MonoBehaviour
         isGrounded = circleGround || hit;
         Vector2 currentSlopeNormal = hit ? hit.normal : Vector2.up;
         float currentSlopeAngle = Vector2.Angle(currentSlopeNormal, Vector2.up);
-        bool isHazardUnderFeet = Physics2D.OverlapCircle(groundCheck.position, 0.3f, LayerMask.GetMask("Hazards"));
+        bool isHazardUnderFeet = Physics2D.OverlapCircle(groundCheck.position, 0.3f, LayerMask.GetMask(GameConstants.Layers.Hazards));
         float edgeCheckDist = 0.3f;
         bool isLeftSafe = Physics2D.Raycast(groundCheck.position + Vector3.left * edgeCheckDist, Vector2.down, 0.5f, groundLayer);
         bool isRightSafe = Physics2D.Raycast(groundCheck.position + Vector3.right * edgeCheckDist, Vector2.down, 0.5f, groundLayer);
@@ -334,7 +334,7 @@ public class PlayerController : MonoBehaviour
         GetComponent<PlayerAudio>().PlayRoll();
 
         // Запускаємо анімацію
-        if (anim != null) anim.SetBool("IsRolling", true);
+        if (anim != null) anim.SetBool(GameConstants.AnimParams.IsRolling, true);
 
         // Зменшуємо висоту вдвічі, щоб прокочуватись під атаками
         if (playerCollider != null)
@@ -356,7 +356,7 @@ public class PlayerController : MonoBehaviour
         isRolling = false;
         isInvincible = false;
 
-        if (anim != null) anim.SetBool("IsRolling", false);
+        if (anim != null) anim.SetBool(GameConstants.AnimParams.IsRolling, false);
 
         if (playerCollider != null)
         {
@@ -438,7 +438,7 @@ public class PlayerController : MonoBehaviour
         if (isLunging) StopLunge();
 
         // Запускаємо анімацію
-        anim.SetTrigger("Hit");
+        anim.SetTrigger(GameConstants.AnimParams.Hit);
         _isHurting = true;
 
         rb.linearVelocity = Vector2.zero;
@@ -452,7 +452,7 @@ public class PlayerController : MonoBehaviour
 
         isAttacking = false;
         _isDead = true;
-        anim.SetTrigger("Die");
+        anim.SetTrigger(GameConstants.AnimParams.Die);
 
         rb.linearVelocity = Vector2.zero;
         rb.bodyType = RigidbodyType2D.Static;
@@ -492,7 +492,7 @@ public class PlayerController : MonoBehaviour
         isAttacking = false;
         _isHealing = true;
 
-        anim.SetTrigger("Heal");
+        anim.SetTrigger(GameConstants.AnimParams.Heal);
 
         rb.linearVelocity = new Vector2(0, rb.linearVelocity.y);
         RigidbodyConstraints2D originalConstraints = rb.constraints;
@@ -561,7 +561,7 @@ public class PlayerController : MonoBehaviour
         var coll = GetComponent<Collider2D>();
         if (coll != null) coll.enabled = true;
 
-        if (anim != null) anim.Play("Idle");
+        if (anim != null) anim.Play(GameConstants.AnimStates.Idle);
 
         Debug.Log("Стан Айвена скинуто: він знову Dynamic!");
     }

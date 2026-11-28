@@ -107,7 +107,7 @@ public abstract class HealthBase : MonoBehaviour, IDamageable
             AudioManager.Instance.PlaySFXRandomPitch(_deathSound, 1.0f, 0.9f, 1.1f);
         }
 
-        if (anim != null) anim.SetTrigger("Death");
+        if (anim != null) anim.SetTrigger(GameConstants.AnimParams.Death);
 
         HandlePostDeath();
     }

@@ -85,7 +85,7 @@ public class AmbushLampInteract : MonoBehaviour, IInteractable
                 if (sr != null) sr.color = Color.white;
 
                 Animator anim = bat.GetComponentInChildren<Animator>();
-                if (anim != null) anim.SetTrigger("WakeUp");
+                if (anim != null) anim.SetTrigger(GameConstants.AnimParams.WakeUp);
             }
         }
         Debug.Log("Світло увімкнено. Летючі миші прокинулись!");

@@ -9,7 +9,7 @@ public class SpikeHazard : MonoBehaviour
 
     private void OnTriggerEnter2D(Collider2D collision)
     {
-        if (collision.CompareTag("Player"))
+        if (collision.CompareTag(GameConstants.Tags.Player))
         {
             DealDamageAndKnockback(collision.gameObject);
         }

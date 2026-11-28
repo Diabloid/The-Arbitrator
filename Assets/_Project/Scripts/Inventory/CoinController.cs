@@ -74,8 +74,8 @@ public class CoinController : MonoBehaviour
 
     private void OnCollisionEnter2D(Collision2D collision)
     {
-        if (!_isGrounded && (collision.gameObject.layer == LayerMask.NameToLayer("Ground") ||
-                     collision.gameObject.layer == LayerMask.NameToLayer("Boss_Platforms")))
+        if (!_isGrounded && (collision.gameObject.layer == LayerMask.NameToLayer(GameConstants.Layers.Ground) ||
+                     collision.gameObject.layer == LayerMask.NameToLayer(GameConstants.Layers.BossPlatforms)))
         {
             if (Mathf.Abs(_rb.linearVelocity.y) < 1f)
             {
@@ -83,7 +83,7 @@ public class CoinController : MonoBehaviour
             }
         }
 
-        if (_canPickup && collision.gameObject.CompareTag("Player"))
+        if (_canPickup && collision.gameObject.CompareTag(GameConstants.Tags.Player))
         {
             Pickup();
         }
@@ -106,7 +106,7 @@ public class CoinController : MonoBehaviour
     // Підбір через Trigger
     private void OnTriggerEnter2D(Collider2D collision)
     {
-        if (_canPickup && collision.CompareTag("Player"))
+        if (_canPickup && collision.CompareTag(GameConstants.Tags.Player))
         {
             Pickup();
         }

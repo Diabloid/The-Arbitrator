@@ -87,7 +87,7 @@ public class PlayerCombat : MonoBehaviour
             player.AutoTurnToEnemy(enemyLayers);
         }
 
-        int currentDamage = stats.baseDamage; // Змінна для фінального урону
+        int currentDamage = stats.RuntimeBaseDamage; // Змінна для фінального урону
 
         // 1. Логіка атак на землі
         if (player.IsGrounded())
@@ -97,10 +97,10 @@ public class PlayerCombat : MonoBehaviour
             comboCount++;
             if (comboCount > 3) comboCount = 1;
 
-            _cachedDamage = stats.baseDamage;
+            _cachedDamage = stats.RuntimeBaseDamage;
 
-            anim.SetTrigger("Attack");
-            anim.SetInteger("ComboIndex", comboCount);
+            anim.SetTrigger(GameConstants.AnimParams.Attack);
+            anim.SetInteger(GameConstants.AnimParams.ComboIndex, comboCount);
         }
         // 2. Логіка атак в повітрі
         else
@@ -133,7 +133,7 @@ public class PlayerCombat : MonoBehaviour
 
         bool isEnemy = (enemyLayers.value & (1 << collision.gameObject.layer)) > 0;
 
-        if (collision.gameObject.layer == LayerMask.NameToLayer("Ground") || collision.gameObject.layer == LayerMask.NameToLayer("Boss_Platforms") || isEnemy)
+        if (collision.gameObject.layer == LayerMask.NameToLayer(GameConstants.Layers.Ground) || collision.gameObject.layer == LayerMask.NameToLayer(GameConstants.Layers.BossPlatforms) || isEnemy)
         {
             isPlunging = false;
             StartCoroutine(DoPlungeImpact());
@@ -142,7 +142,7 @@ public class PlayerCombat : MonoBehaviour
 
     void StartPlungeAttack()
     {
-        anim.SetTrigger("AirAttack");
+        anim.SetTrigger(GameConstants.AnimParams.AirAttack);
 
         player.canMove = false;
         player.SetAttackingState(true);
@@ -161,7 +161,7 @@ public class PlayerCombat : MonoBehaviour
     // Обробка приземлення після ривка вниз
     IEnumerator DoPlungeImpact()
     {
-        anim.SetTrigger("Impact");
+        anim.SetTrigger(GameConstants.AnimParams.Impact);
         isPlunging = false;
 
         if (_playerRb != null)

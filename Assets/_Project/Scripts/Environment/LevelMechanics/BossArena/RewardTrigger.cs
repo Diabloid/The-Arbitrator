@@ -15,7 +15,7 @@ public class BossRewardTrigger : MonoBehaviour
     private void OnTriggerEnter2D(Collider2D collision)
     {
         // Якщо це гравець і ми ще не видавали нагороду
-        if (!_hasGivenReward && collision.CompareTag("Player"))
+        if (!_hasGivenReward && collision.CompareTag(GameConstants.Tags.Player))
         {
             _hasGivenReward = true;
 

@@ -89,7 +89,7 @@ public class EnemyCombat : MonoBehaviour
     {
         isBlocking = true;
         Animator anim = GetComponent<Animator>();
-        if (anim != null) anim.SetBool("isBlocking", true);
+        if (anim != null) anim.SetBool(GameConstants.AnimParams.IsBlocking, true);
 
         // Автоматично опускаємо щит через заданий час
         Invoke(nameof(EndBlock), blockDuration);
@@ -99,7 +99,7 @@ public class EnemyCombat : MonoBehaviour
     {
         isBlocking = false;
         Animator anim = GetComponent<Animator>();
-        if (anim != null) anim.SetBool("isBlocking", false);
+        if (anim != null) anim.SetBool(GameConstants.AnimParams.IsBlocking, false);
         CancelInvoke(nameof(EndBlock));
     }
 

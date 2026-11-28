@@ -58,7 +58,7 @@ public class GroundExplosionEffect : MonoBehaviour
 
         foreach (var col in hitColliders)
         {
-            if (col.CompareTag("Player"))
+            if (col.CompareTag(GameConstants.Tags.Player))
             {
                 EntityHealth hp = col.GetComponent<EntityHealth>();
                 if (hp != null)

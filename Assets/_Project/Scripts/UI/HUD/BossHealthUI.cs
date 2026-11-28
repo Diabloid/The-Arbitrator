@@ -34,7 +34,7 @@ public class BossHealthUI : MonoBehaviour
     {
         if (bossHealth == null)
         {
-            GameObject bossObj = GameObject.FindGameObjectWithTag("Boss");
+            GameObject bossObj = GameObject.FindGameObjectWithTag(GameConstants.Tags.Boss);
             if (bossObj != null) bossHealth = bossObj.GetComponent<EntityHealth>();
         }
 

@@ -5,6 +5,7 @@ public class TaskFlyChase : Node
 {
     private Animator _animator;
     private Transform _transform;
+    private Rigidbody2D _rb;
     private float _speed;
 
     private Vector2 _baseFlankPosition;
@@ -13,6 +14,7 @@ public class TaskFlyChase : Node
     public TaskFlyChase(Transform transform, float speed, Animator animator, Vector2 baseFlankPosition)
     {
         _transform = transform;
+        _rb = transform != null ? transform.GetComponent<Rigidbody2D>() : null;
         _speed = speed;
         _animator = animator;
         _randomPhase = Random.Range(0f, 100f);
@@ -46,13 +48,12 @@ public class TaskFlyChase : Node
         }
 
         // 3. Сам рух
-        Rigidbody2D rb = _transform.GetComponent<Rigidbody2D>();
-        if (rb != null)
+        if (_rb != null)
         {
-            rb.linearVelocity = direction * dynamicSpeed;
+            _rb.linearVelocity = direction * dynamicSpeed;
         }
 
-        if (_animator != null) _animator.SetBool("isMoving", true);
+        if (_animator != null) _animator.SetBool(GameConstants.AnimParams.IsMoving, true);
 
         state = NodeState.RUNNING;
         return state;

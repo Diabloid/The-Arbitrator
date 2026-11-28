@@ -107,7 +107,7 @@ public class BossArenaTrigger : MonoBehaviour
 
     private void OnTriggerEnter2D(Collider2D collision)
     {
-        if (!_hasTriggered && collision.CompareTag("Player"))
+        if (!_hasTriggered && collision.CompareTag(GameConstants.Tags.Player))
         {
             _hasTriggered = true;
             StartCoroutine(ArenaLockdownSequence());
@@ -127,9 +127,9 @@ public class BossArenaTrigger : MonoBehaviour
             Animator playerAnim = player.GetComponentInChildren<Animator>();
             if (playerAnim != null)
             {
-                playerAnim.SetFloat("Speed", 0f);
-                playerAnim.SetBool("IsRunning", false);
-                playerAnim.Play("Player_Idle");
+                playerAnim.SetFloat(GameConstants.AnimParams.Speed, 0f);
+                playerAnim.SetBool(GameConstants.AnimParams.IsRunning, false);
+                playerAnim.Play(GameConstants.AnimStates.PlayerIdle);
             }
         }
 
@@ -224,7 +224,7 @@ public class BossArenaTrigger : MonoBehaviour
             {
                 skullAnim.gameObject.SetActive(true);
 
-                skullAnim.SetTrigger("Ignite");
+                skullAnim.SetTrigger(GameConstants.AnimParams.Ignite);
 
                 Light2D skullLight = skullAnim.GetComponent<Light2D>();
                 if (skullLight != null) skullLight.enabled = true;

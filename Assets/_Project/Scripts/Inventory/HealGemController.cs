@@ -73,8 +73,8 @@ public class HealGemController : MonoBehaviour, IInteractable
     private void OnCollisionEnter2D(Collision2D collision)
     {
         // Якщо вдарилися об землю
-        int groundLayer = LayerMask.NameToLayer("Ground");
-        int bossPlatformLayer = LayerMask.NameToLayer("Boss_Platforms");
+        int groundLayer = LayerMask.NameToLayer(GameConstants.Layers.Ground);
+        int bossPlatformLayer = LayerMask.NameToLayer(GameConstants.Layers.BossPlatforms);
 
         if (!_isGrounded && (collision.gameObject.layer == groundLayer || collision.gameObject.layer == bossPlatformLayer))
 

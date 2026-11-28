@@ -25,7 +25,7 @@ public class MagicJumpPad : MonoBehaviour
     {
         if (Time.time < _lastJumpTime + cooldownTime) return;
 
-        if (collision.CompareTag("Player"))
+        if (collision.CompareTag(GameConstants.Tags.Player))
         {
             Rigidbody2D rb = collision.GetComponent<Rigidbody2D>();
 

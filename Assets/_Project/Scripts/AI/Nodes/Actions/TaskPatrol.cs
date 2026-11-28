@@ -97,14 +97,14 @@ public class TaskPatrol : Node
         float moveX = _movingRight ? _speed : -_speed;
         _rb.linearVelocity = new Vector2(moveX, _rb.linearVelocity.y);
 
-        if (_animator != null) _animator.SetBool("isMoving", true);
+        if (_animator != null) _animator.SetBool(GameConstants.AnimParams.IsMoving, true);
     }
 
     private void StopMovement()
     {
         _rb.linearVelocity = new Vector2(0, _rb.linearVelocity.y);
 
-        if (_animator != null) _animator.SetBool("isMoving", false);
+        if (_animator != null) _animator.SetBool(GameConstants.AnimParams.IsMoving, false);
     }
 
     private void Flip()

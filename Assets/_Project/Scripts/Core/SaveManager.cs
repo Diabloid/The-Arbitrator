@@ -63,7 +63,7 @@ public class SaveManager : MonoBehaviour
             {
                 data.currency = playerStats.currentCurrency;
                 data.healGems = playerStats.currentHealGems;
-                data.baseDamage = playerStats.baseDamage;
+                data.baseDamage = playerStats.RuntimeBaseDamage;
                 data.lawPoints = playerStats.lawPoints;
                 data.chaosPoints = playerStats.chaosPoints;
             }
@@ -80,7 +80,7 @@ public class SaveManager : MonoBehaviour
 
             // 3. Пакуємо локацію та координати + ХП
             data.currentScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
-            GameObject player = GameObject.FindGameObjectWithTag("Player");
+            GameObject player = GameObject.FindGameObjectWithTag(GameConstants.Tags.Player);
 
             if (player != null)
             {
@@ -193,7 +193,7 @@ public class SaveManager : MonoBehaviour
         {
             playerStats.currentCurrency = data.currency;
             playerStats.currentHealGems = data.healGems;
-            playerStats.baseDamage = data.baseDamage;
+            playerStats.RuntimeBaseDamage = data.baseDamage;
             playerStats.lawPoints = data.lawPoints;
             playerStats.chaosPoints = data.chaosPoints;
         }
@@ -306,7 +306,7 @@ public class SaveManager : MonoBehaviour
     {
         if (_shouldLoadPosition)
         {
-            GameObject player = GameObject.FindGameObjectWithTag("Player");
+            GameObject player = GameObject.FindGameObjectWithTag(GameConstants.Tags.Player);
 
             if (player != null)
             {

@@ -1,18 +1,23 @@
 ﻿using UnityEngine;
+using UnityEngine.Serialization;
 using System;
 
 [CreateAssetMenu(fileName = "NewPlayerStats", menuName = "Stats/Player Data")]
 public class PlayerStats : CharacterStats
 {
-    [Header("Економіка")]
-    public int currentCurrency = 0;
+    [Header("Економіка (Стартове значення конфігу)")]
+    [FormerlySerializedAs("currentCurrency")]
+    [SerializeField] private int initialCurrency = 0;
 
-    [Header("Мораль (Лор)")]
-    public int lawPoints = 0;
-    public int chaosPoints = 0;
+    [Header("Мораль (Стартові значення конфігу)")]
+    [FormerlySerializedAs("lawPoints")]
+    [SerializeField] private int initialLawPoints = 0;
+    [FormerlySerializedAs("chaosPoints")]
+    [SerializeField] private int initialChaosPoints = 0;
 
-    [Header("Інвентар")]
-    public int currentHealGems = 2;
+    [Header("Інвентар (Стартове значення конфігу)")]
+    [FormerlySerializedAs("currentHealGems")]
+    [SerializeField] private int initialHealGems = 2;
     public int maxHealGems = 3;
     public int healAmount = 20;
 
@@ -33,36 +38,87 @@ public class PlayerStats : CharacterStats
     public float plungeRadius = 1.5f;
     public float impactRecoveryTime = 0.5f;
 
+    [NonSerialized] private PlayerRuntimeState _runtimeState;
+
+    public PlayerRuntimeState RuntimeState
+    {
+        get
+        {
+            if (_runtimeState == null)
+            {
+                _runtimeState = new PlayerRuntimeState();
+                _runtimeState.ResetFromConfig(initialCurrency, initialLawPoints, initialChaosPoints, initialHealGems, baseDamage);
+            }
+            return _runtimeState;
+        }
+    }
+
+    // Рантайм-обгортки для повної зворотної сумісності без мутації ScriptableObject на диску
+    public int currentCurrency
+    {
+        get => RuntimeState.Currency;
+        set => RuntimeState.Currency = value;
+    }
+
+    public int lawPoints
+    {
+        get => RuntimeState.LawPoints;
+        set => RuntimeState.LawPoints = value;
+    }
+
+    public int chaosPoints
+    {
+        get => RuntimeState.ChaosPoints;
+        set => RuntimeState.ChaosPoints = value;
+    }
+
+    public int currentHealGems
+    {
+        get => RuntimeState.HealGems;
+        set => RuntimeState.HealGems = value;
+    }
+
+    public int RuntimeBaseDamage
+    {
+        get => RuntimeState.BaseDamage;
+        set => RuntimeState.BaseDamage = value;
+    }
+
     public event Action OnCurrencyChanged;
     public event Action OnHealGemsChanged;
     public event Action OnHealGemFull;
     public event Action OnMoralityChanged;
 
+    private void OnEnable()
+    {
+        _runtimeState = null;
+    }
+
     public void AddCurrency(int amount)
     {
-        currentCurrency += amount;
-        if (currentCurrency < 0) currentCurrency = 0;
+        RuntimeState.Currency += amount;
+        if (RuntimeState.Currency < 0) RuntimeState.Currency = 0;
         OnCurrencyChanged?.Invoke();
-        Debug.Log($"Гаманець: {currentCurrency} (+{amount})");
+        Debug.Log($"Гаманець: {RuntimeState.Currency} (+{amount})");
     }
 
     public void ResetCurrency()
     {
-        currentCurrency = 0;
+        RuntimeState.Currency = 0;
         OnCurrencyChanged?.Invoke();
     }
 
     public bool AddHealGem(int amount)
     {
-        if (currentHealGems >= maxHealGems)
+        if (RuntimeState.HealGems >= maxHealGems)
         {
             Debug.Log("Інвентар повний!");
             return false;
         }
 
-        currentHealGems = Mathf.Min(currentHealGems + amount, maxHealGems);
+        RuntimeState.HealGems = Mathf.Min(RuntimeState.HealGems + amount, maxHealGems);
         OnHealGemsChanged?.Invoke();
-        Debug.Log($"Камнів Зцілення: {currentHealGems}/{maxHealGems}");
+        Debug.Log($"Камнів Зцілення: {RuntimeState.HealGems}/{maxHealGems}");
         return true;
     }
 
@@ -78,9 +134,9 @@ public class PlayerStats : CharacterStats
 
     public bool UseHealGem()
     {
-        if (currentHealGems > 0)
+        if (RuntimeState.HealGems > 0)
         {
-            currentHealGems--;
+            RuntimeState.HealGems--;
             OnHealGemsChanged?.Invoke();
             return true;
         }
@@ -89,15 +145,15 @@ public class PlayerStats : CharacterStats
 
     public void AddLawPoints(int amount)
     {
-        lawPoints += amount;
+        RuntimeState.LawPoints += amount;
         OnMoralityChanged?.Invoke();
-        Debug.Log($"<color=blue>[ЛОЯЛЬНІСТЬ]</color> Отримано Порядок: +{amount}. Загалом: {lawPoints}");
+        Debug.Log($"<color=blue>[ЛОЯЛЬНІСТЬ]</color> Отримано Порядок: +{amount}. Загалом: {RuntimeState.LawPoints}");
     }
 
     public void AddChaosPoints(int amount)
     {
-        chaosPoints += amount;
+        RuntimeState.ChaosPoints += amount;
         OnMoralityChanged?.Invoke();
-        Debug.Log($"<color=magenta>[ЗРАДА]</color> Отримано Хаос: +{amount}. Загалом: {chaosPoints}");
+        Debug.Log($"<color=magenta>[ЗРАДА]</color> Отримано Хаос: +{amount}. Загалом: {RuntimeState.ChaosPoints}");
     }
 }

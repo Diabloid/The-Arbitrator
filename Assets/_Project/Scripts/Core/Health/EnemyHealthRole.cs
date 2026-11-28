@@ -27,7 +27,7 @@ public class EnemyHealthRole : IHealthRole
         _rb = owner.GetComponent<Rigidbody2D>();
         _loot = owner.GetComponent<EnemyLoot>();
 
-        GameObject playerObj = GameObject.FindGameObjectWithTag("Player");
+        GameObject playerObj = GameObject.FindGameObjectWithTag(GameConstants.Tags.Player);
         if (playerObj != null)
         {
             _cachedPlayerTransform = playerObj.transform;
@@ -50,7 +50,7 @@ public class EnemyHealthRole : IHealthRole
 
         if (_cachedPlayerTransform == null)
         {
-            GameObject playerObj = GameObject.FindGameObjectWithTag("Player");
+            GameObject playerObj = GameObject.FindGameObjectWithTag(GameConstants.Tags.Player);
             if (playerObj != null) _cachedPlayerTransform = playerObj.transform;
         }
 
@@ -87,7 +87,7 @@ public class EnemyHealthRole : IHealthRole
             return;
         }
 
-        _owner.anim.SetTrigger("Hit");
+        _owner.anim.SetTrigger(GameConstants.AnimParams.Hit);
 
         if (_combat != null)
         {

@@ -122,7 +122,7 @@ public class MauriceBoss : MonoBehaviour
         _baseYPos = transform.position.y;
         _health = GetComponent<EntityHealth>();
 
-        GameObject playerObj = GameObject.FindGameObjectWithTag("Player");
+        GameObject playerObj = GameObject.FindGameObjectWithTag(GameConstants.Tags.Player);
         if (playerObj != null) _playerTransform = playerObj.transform;
 
         if (_health != null)
@@ -216,7 +216,7 @@ public class MauriceBoss : MonoBehaviour
     {
         Debug.Log($"<color=orange>Моріс призиває {count} міньйонів!</color>");
 
-        if (_health.anim != null) _health.anim.SetTrigger("CastSummon");
+        if (_health.anim != null) _health.anim.SetTrigger(GameConstants.AnimParams.CastSummon);
 
         List<Transform> availablePoints = new List<Transform>(skeletonSpawnPoints);
 
@@ -259,7 +259,7 @@ public class MauriceBoss : MonoBehaviour
     {
         if (_playerTransform == null || explosionPrefab == null) return;
 
-        if (_health.anim != null) _health.anim.SetTrigger("CastAttack");
+        if (_health.anim != null) _health.anim.SetTrigger(GameConstants.AnimParams.CastAttack);
 
         StartCoroutine(DelayedExplosionSpawn());
     }
@@ -316,13 +316,13 @@ public class MauriceBoss : MonoBehaviour
     {
         Debug.Log("<color=cyan>Моріс кастує ВІДШТОВХУВАННЯ!</color>");
 
-        if (_health.anim != null) _health.anim.SetTrigger("CastSummon");
+        if (_health.anim != null) _health.anim.SetTrigger(GameConstants.AnimParams.CastSummon);
         if (knockbackVFXPrefab != null) Instantiate(knockbackVFXPrefab, transform.position, Quaternion.identity);
 
         Collider2D[] hits = Physics2D.OverlapCircleAll(transform.position, knockbackRadius);
         foreach (var hit in hits)
         {
-            if (hit.CompareTag("Player"))
+            if (hit.CompareTag(GameConstants.Tags.Player))
             {
                 EntityHealth playerHealth = hit.GetComponent<EntityHealth>();
                 if (playerHealth != null) playerHealth.TakeDamage(knockbackDamage);
@@ -401,7 +401,7 @@ public class MauriceBoss : MonoBehaviour
         Collider2D[] hits = Physics2D.OverlapCircleAll(transform.position, 3.5f);
         foreach (var hit in hits)
         {
-            if (hit.CompareTag("Player"))
+            if (hit.CompareTag(GameConstants.Tags.Player))
             {
                 Rigidbody2D rb = hit.GetComponent<Rigidbody2D>();
                 if (rb != null)
@@ -417,7 +417,7 @@ public class MauriceBoss : MonoBehaviour
 
         // 3. Анімація касту та спавн кристалів
         Debug.Log("<color=cyan>Моріс піднімає АБСОЛЮТНИЙ ЩИТ!</color>");
-        if (_health.anim != null) _health.anim.SetTrigger("CastCrystal");
+        if (_health.anim != null) _health.anim.SetTrigger(GameConstants.AnimParams.CastCrystal);
 
         _activeCrystals.Clear();
         foreach (Transform pt in crystalSpawnPoints)
@@ -508,7 +508,7 @@ public class MauriceBoss : MonoBehaviour
     {
         Debug.Log("<color=red>Моріс лютує! МЕГА-ВІДШТОВХУВАННЯ!</color>");
 
-        if (_health.anim != null) _health.anim.SetTrigger("CastSummon");
+        if (_health.anim != null) _health.anim.SetTrigger(GameConstants.AnimParams.CastSummon);
 
         if (knockbackVFXPrefab != null)
         {
@@ -519,7 +519,7 @@ public class MauriceBoss : MonoBehaviour
         Collider2D[] hits = Physics2D.OverlapCircleAll(transform.position, phase5KnockbackRadius);
         foreach (var hit in hits)
         {
-            if (hit.CompareTag("Player"))
+            if (hit.CompareTag(GameConstants.Tags.Player))
             {
                 EntityHealth playerHealth = hit.GetComponent<EntityHealth>();
                 if (playerHealth != null) playerHealth.TakeDamage(knockbackDamage * 2);
@@ -568,7 +568,7 @@ public class MauriceBoss : MonoBehaviour
 
     private IEnumerator BurstExplosionRoutine()
     {
-        if (_health.anim != null) _health.anim.SetTrigger("CastAttack");
+        if (_health.anim != null) _health.anim.SetTrigger(GameConstants.AnimParams.CastAttack);
         yield return new WaitForSeconds(0.4f);
 
         for (int i = 0; i < burstExplosionCount; i++)
@@ -604,7 +604,7 @@ public class MauriceBoss : MonoBehaviour
             rb.constraints = RigidbodyConstraints2D.FreezeAll;
         }
 
-        gameObject.layer = LayerMask.NameToLayer("Interactable");
+        gameObject.layer = LayerMask.NameToLayer(GameConstants.Layers.Interactable);
         if (interactComponent != null) interactComponent.enabled = true;
     }
 

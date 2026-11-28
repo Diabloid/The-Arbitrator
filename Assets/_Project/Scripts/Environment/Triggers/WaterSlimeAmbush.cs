@@ -25,7 +25,7 @@ public class WaterSlimeAmbush : MonoBehaviour
 
     private void OnTriggerEnter2D(Collider2D collision)
     {
-        if (!_hasTriggered && collision.CompareTag("Player"))
+        if (!_hasTriggered && collision.CompareTag(GameConstants.Tags.Player))
         {
             _hasTriggered = true;
 

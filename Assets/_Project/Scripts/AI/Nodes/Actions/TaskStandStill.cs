@@ -5,24 +5,25 @@ public class TaskStandStill : Node
 {
     private Animator _animator;
     private Transform _transform;
+    private Rigidbody2D _rb;
 
     public TaskStandStill(Transform transform, Animator animator)
     {
         _transform = transform;
+        _rb = transform != null ? transform.GetComponent<Rigidbody2D>() : null;
         _animator = animator;
     }
 
     public override NodeState Evaluate()
     {
-        Rigidbody2D rb = _transform.GetComponent<Rigidbody2D>();
-        if (rb != null)
+        if (_rb != null)
         {
-            rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
+            _rb.linearVelocity = new Vector2(0f, _rb.linearVelocity.y);
         }
 
         if (_animator != null)
         {
-            _animator.SetBool("isMoving", false);
+            _animator.SetBool(GameConstants.AnimParams.IsMoving, false);
         }
 
         state = NodeState.RUNNING;

@@ -41,7 +41,7 @@ public class TaskAttack : Node
 
         if (_animator != null)
         {
-            _animator.SetBool("isMoving", false);
+            _animator.SetBool(GameConstants.AnimParams.IsMoving, false);
         }
 
         object t = GetData("target");
@@ -97,11 +97,11 @@ public class TaskAttack : Node
             if (_attackVariations > 1)
             {
                 int randomAttack = Random.Range(1, _attackVariations + 1);
-                _animator.SetInteger("AttackIndex", randomAttack);
+                _animator.SetInteger(GameConstants.AnimParams.AttackIndex, randomAttack);
             }
 
-            _animator.ResetTrigger("Attack");
-            _animator.SetTrigger("Attack");
+            _animator.ResetTrigger(GameConstants.AnimParams.Attack);
+            _animator.SetTrigger(GameConstants.AnimParams.Attack);
 
             if (_combat != null)
             {

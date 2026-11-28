@@ -51,14 +51,14 @@ public class TaskChase : Node
         if (isLedge || isWall)
         {
             _rb.linearVelocity = new Vector2(0, _rb.linearVelocity.y);
-            if (_animator != null) _animator.SetBool("isMoving", false);
+            if (_animator != null) _animator.SetBool(GameConstants.AnimParams.IsMoving, false);
 
             state = NodeState.RUNNING;
             return state;
         }
 
         _rb.linearVelocity = new Vector2(moveX, _rb.linearVelocity.y);
-        if (_animator != null) _animator.SetBool("isMoving", true);
+        if (_animator != null) _animator.SetBool(GameConstants.AnimParams.IsMoving, true);
 
         state = NodeState.RUNNING;
         return state;
