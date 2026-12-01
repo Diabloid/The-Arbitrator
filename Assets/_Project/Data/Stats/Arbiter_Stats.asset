@@ -16,7 +16,7 @@ MonoBehaviour:
   moveSpeed: 6
   baseDamage: 10
   attackRate: 2
-  currentCurrency: 2
+  currentCurrency: 0
   lawPoints: 0
   chaosPoints: 0
   currentHealGems: 2

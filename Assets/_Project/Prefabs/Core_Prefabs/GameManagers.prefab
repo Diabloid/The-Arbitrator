@@ -132,9 +132,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d61919a0f7a6ffc48af5c90bdd1be182, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SaveManager
-  playerStats: {fileID: 11400000, guid: 97732d9b03dad2049a489e0785e3b8c5, type: 2}
-  allMissionsDatabase: []
-  newGameScene: Hub_Castle
+  playerStats: {fileID: 11400000, guid: 251acdf66042a1043bed057c27324fe9, type: 2}
+  allMissionsDatabase:
+  - {fileID: 11400000, guid: f673e7c5a3243f543925a4828cb066d7, type: 2}
+  newGameScene: Hub
 --- !u!1 &7059379080429383500
 GameObject:
   m_ObjectHideFlags: 0

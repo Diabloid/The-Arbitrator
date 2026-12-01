@@ -382,7 +382,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5face34cebca4ad4eb5ea573d1fffadf, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerController
-  stats: {fileID: 11400000, guid: 97732d9b03dad2049a489e0785e3b8c5, type: 2}
+  stats: {fileID: 11400000, guid: 251acdf66042a1043bed057c27324fe9, type: 2}
   jumpCutMultiplier: 0.5
   fastFallSpeed: 5
   coyoteTime: 0.2
@@ -584,7 +584,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e7513b81f52b0804c8c8748e47001841, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EntityHealth
-  stats: {fileID: 11400000, guid: 97732d9b03dad2049a489e0785e3b8c5, type: 2}
+  stats: {fileID: 11400000, guid: 251acdf66042a1043bed057c27324fe9, type: 2}
   onDeathEvent:
     m_PersistentCalls:
       m_Calls: []

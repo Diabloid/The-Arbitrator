@@ -1558,7 +1558,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 188caeece14ba4143ba20190766721b0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CurrencyUI
-  stats: {fileID: 11400000, guid: 97732d9b03dad2049a489e0785e3b8c5, type: 2}
+  stats: {fileID: 11400000, guid: 251acdf66042a1043bed057c27324fe9, type: 2}
   coinText: {fileID: 5893586247835311433}
   popScale: 1.3
   maxAnimationDuration: 0.5
@@ -5993,7 +5993,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: da92ec0966e602445a87b4642e6d0da8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PotionsUI
-  stats: {fileID: 11400000, guid: 97732d9b03dad2049a489e0785e3b8c5, type: 2}
+  stats: {fileID: 11400000, guid: 251acdf66042a1043bed057c27324fe9, type: 2}
   HealGemText: {fileID: 4455118873316804547}
 --- !u!1 &7111589696145949874
 GameObject:
