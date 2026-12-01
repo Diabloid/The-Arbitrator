@@ -1,26 +1,26 @@
-using BehaviorTree;
+п»їusing BehaviorTree;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
 
 public class MeleeEnemyBT : BTree
 {
-    [Header("Стати")]
+    [Header("РЎС‚Р°С‚Рё")]
     public EnemyStats enemyStats;
 
-    [Header("Зір")]
+    [Header("Р—С–СЂ")]
     public Vector2 visionBox = new Vector2(10f, 3f);
     public Vector2 visionOffset = new Vector2(2f, 0f);
     public GameObject alertPrefab;
 
-    [Header("Оточення")]
+    [Header("РћС‚РѕС‡РµРЅРЅСЏ")]
     public LayerMask groundLayer;
     public LayerMask wallLayer;
     public LayerMask playerLayer;
 
-    [Header("Поведінка")]
-    public bool startFacingRight = true; // Почати, дивлячись вправо чи вліво?
-    public float patrolRange = -1f;      // -1 = без ліміту, 5 = ходити 5 метрів від старту
+    [Header("РџРѕРІРµРґС–РЅРєР°")]
+    public bool startFacingRight = true; // РџРѕС‡Р°С‚Рё, РґРёРІР»СЏС‡РёСЃСЊ РІРїСЂР°РІРѕ С‡Рё РІР»С–РІРѕ?
+    public float patrolRange = -1f;      // -1 = Р±РµР· Р»С–РјС–С‚Сѓ, 5 = С…РѕРґРёС‚Рё 5 РјРµС‚СЂС–РІ РІС–Рґ СЃС‚Р°СЂС‚Сѓ
     public float attackCooldown = 2.0f;
 
     protected override Node SetupTree()
@@ -34,21 +34,21 @@ public class MeleeEnemyBT : BTree
         Animator animator = GetComponent<Animator>();
         EnemyCombat combat = GetComponent<EnemyCombat>();
 
-        // 1. АТАКА (Найвищий пріоритет)
+        // 1. РђРўРђРљРђ (РќР°Р№РІРёС‰РёР№ РїСЂС–РѕСЂРёС‚РµС‚)
         Node attackSeq = new Sequence(new List<Node>
         {
             new CheckAttackBox(transform, box, offset, playerLayer),
             new TaskAttack(transform, enemyStats, animator, cooldown)
         });
 
-        // 2. ПЕРЕСЛІДУВАННЯ (Середній пріоритет)
+        // 2. РџР•Р Р•РЎР›Р†Р”РЈР’РђРќРќРЇ (РЎРµСЂРµРґРЅС–Р№ РїСЂС–РѕСЂРёС‚РµС‚)
         Node chaseSeq = new Sequence(new List<Node>
         {
             new CheckTargetInFOV(transform, visionBox, visionOffset, playerLayer, alertPrefab, groundLayer),
             new TaskChase(transform, moveSpeed * 1.5f, animator, groundLayer, wallLayer)
         });
 
-        // 3. ПАТРУЛЬ (Найнижчий пріоритет)
+        // 3. РџРђРўР РЈР›Р¬ (РќР°Р№РЅРёР¶С‡РёР№ РїСЂС–РѕСЂРёС‚РµС‚)
         Node patrolTask = new TaskPatrol(
             transform, moveSpeed, groundLayer, wallLayer, startFacingRight, patrolRange, animator
         );
@@ -64,36 +64,39 @@ public class MeleeEnemyBT : BTree
         return root;
     }
 
-    // Гізмо для візуалізації
+    // Р“С–Р·РјРѕ РґР»СЏ РІС–Р·СѓР°Р»С–Р·Р°С†С–С—
     private void OnDrawGizmos()
     {
         if (transform == null) return;
         UnityEngine.Transform groundCheck = transform.Find("GroundCheck");
         float facingDir = transform.localScale.x > 0 ? 1 : -1;
 
-        // Жовта зона (Зір)
+        // Р–РѕРІС‚Р° Р·РѕРЅР° (Р—С–СЂ)
         Gizmos.color = Color.yellow;
         Vector2 visionCenter = (Vector2)transform.position + new Vector2(visionOffset.x * facingDir, visionOffset.y);
         Gizmos.DrawWireCube(visionCenter, visionBox);
 
-        // Червона зона (Атака)
-        Gizmos.color = Color.red;
-        Vector2 attackCenter = (Vector2)transform.position + new Vector2(enemyStats.attackOffset.x * facingDir, enemyStats.attackOffset.y);
-        Gizmos.DrawWireCube(attackCenter, enemyStats.attackBox);
+        // Р§РµСЂРІРѕРЅР° Р·РѕРЅР° (РђС‚Р°РєР°)
+        if (enemyStats != null)
+        {
+            Gizmos.color = Color.red;
+            Vector2 attackCenter = (Vector2)transform.position + new Vector2(enemyStats.attackOffset.x * facingDir, enemyStats.attackOffset.y);
+            Gizmos.DrawWireCube(attackCenter, enemyStats.attackBox);
+        }
 
         if (groundCheck != null)
         {
-            // 2. Земля (Червоний вниз)
+            // 2. Р—РµРјР»СЏ (Р§РµСЂРІРѕРЅРёР№ РІРЅРёР·)
             Gizmos.color = Color.white;
             Gizmos.DrawLine(groundCheck.position, groundCheck.position + Vector3.down * 1f);
 
-            // 3. Стіна (Жовтий вперед)
+            // 3. РЎС‚С–РЅР° (Р–РѕРІС‚РёР№ РІРїРµСЂРµРґ)
             Gizmos.color = Color.yellow;
             Vector3 direction = transform.right * (transform.localScale.x > 0 ? 1 : -1);
             Gizmos.DrawLine(groundCheck.position, groundCheck.position + direction * 0.5f);
         }
 
-        // 4. Зона патрулювання (Синя сфера)
+        // 4. Р—РѕРЅР° РїР°С‚СЂСѓР»СЋРІР°РЅРЅСЏ (РЎРёРЅСЏ СЃС„РµСЂР°)
         if (patrolRange > 0)
         {
             Gizmos.color = new Color(0, 0, 1, 0.2f);

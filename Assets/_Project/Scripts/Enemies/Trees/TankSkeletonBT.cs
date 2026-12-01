@@ -33,11 +33,11 @@ public class TankSkeletonBT : BTree
         Animator animator = GetComponent<Animator>();
         EnemyCombat combat = GetComponent<EnemyCombat>();
 
-        // 1. АТАКА ТА БЛОК (Вискорий пріоритет)
+        // 1. АТАКА ТА БЛОК (Високий пріоритет)
         Node combatSeq = new Sequence(new List<Node>
         {
-            new CheckAttackBox(transform, enemyStats.attackBox, enemyStats.attackOffset, playerLayer),
-            new TaskAttack(transform, enemyStats, animator, enemyStats.attackRate, 3)
+            new CheckAttackBox(transform, box, offset, playerLayer),
+            new TaskAttack(transform, enemyStats, animator, cooldown, 3)
         });
 
         // 2. ПЕРЕСЛІДУВАННЯ (Середній пріоритет)
@@ -77,9 +77,12 @@ public class TankSkeletonBT : BTree
         Gizmos.DrawWireCube(visionCenter, visionBox);
 
         // Червона зона (Атака)
-        Gizmos.color = Color.red;
-        Vector2 attackCenter = (Vector2)transform.position + new Vector2(enemyStats.attackOffset.x * facingDir, enemyStats.attackOffset.y);
-        Gizmos.DrawWireCube(attackCenter, enemyStats.attackBox);
+        if (enemyStats != null)
+        {
+            Gizmos.color = Color.red;
+            Vector2 attackCenter = (Vector2)transform.position + new Vector2(enemyStats.attackOffset.x * facingDir, enemyStats.attackOffset.y);
+            Gizmos.DrawWireCube(attackCenter, enemyStats.attackBox);
+        }
 
         if (groundCheck != null)
         {

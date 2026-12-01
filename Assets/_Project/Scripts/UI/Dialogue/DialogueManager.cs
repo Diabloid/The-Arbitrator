@@ -116,10 +116,10 @@ public class DialogueManager : MonoBehaviour
         {
             dialogueText.maxVisibleCharacters = i;
 
-            char c = dialogueText.textInfo.characterInfo[i - 1].character;
-            if (c != ' ' && i % blipFrequency == 0)
+            if (i - 1 < dialogueText.textInfo.characterInfo.Length)
             {
-                if (AudioManager.Instance != null && clipToPlay != null)
+                char c = dialogueText.textInfo.characterInfo[i - 1].character;
+                if (c != ' ' && i % blipFrequency == 0 && AudioManager.Instance != null && clipToPlay != null)
                 {
                     // Граємо звук із відхиленням +- 0.1 від базового пітчу персонажа
                     AudioManager.Instance.PlaySFXRandomPitch(clipToPlay, 0.2f, basePitch - 0.1f, basePitch + 0.1f);
@@ -136,7 +136,7 @@ public class DialogueManager : MonoBehaviour
 
     private void Update()
     {
-        if (!_isDialogueActive) return;
+        if (!_isDialogueActive || PauseMenuController.IsPaused) return;
         if (Time.time < _inputCooldownTimer) return;
 
         // Логіка інпуту (E або Пробіл)
@@ -145,7 +145,7 @@ public class DialogueManager : MonoBehaviour
             if (_isTyping)
             {
                 // 1. Якщо ще друкується - скіпаємо текст і одразу чекаємо дій
-                StopCoroutine(_typingCoroutine);
+                if (_typingCoroutine != null) StopCoroutine(_typingCoroutine);
                 dialogueText.text = _currentFullLine;
                 dialogueText.maxVisibleCharacters = int.MaxValue;
                 _isTyping = false;

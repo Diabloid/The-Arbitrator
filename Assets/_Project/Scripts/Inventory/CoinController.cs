@@ -28,6 +28,7 @@ public class CoinController : MonoBehaviour
     private bool _isGrounded = false;
     private Vector3 _groundPos;
     private bool _canPickup = false;
+    private bool _isPickedUp = false;
 
     void Start()
     {
@@ -114,22 +115,25 @@ public class CoinController : MonoBehaviour
 
     private void Pickup()
     {
+        if (_isPickedUp) return;
+        _isPickedUp = true;
+
         if (statsToUpdate != null)
         {
             statsToUpdate.AddCurrency(amount);
-
-            if (pickupVFXPrefab != null)
-            {
-                Instantiate(pickupVFXPrefab, transform.position, Quaternion.identity);
-            }
-
-            if (AudioManager.Instance != null && _pickupSound != null)
-            {
-                AudioManager.Instance.PlaySFXRandomPitch(_pickupSound, 0.7f, 0.9f, 1.2f);
-            }
-
-            Destroy(gameObject);
         }
+
+        if (pickupVFXPrefab != null)
+        {
+            Instantiate(pickupVFXPrefab, transform.position, Quaternion.identity);
+        }
+
+        if (AudioManager.Instance != null && _pickupSound != null)
+        {
+            AudioManager.Instance.PlaySFXRandomPitch(_pickupSound, 0.7f, 0.9f, 1.2f);
+        }
+
+        Destroy(gameObject);
     }
 
     private IEnumerator EnablePickupDelay()

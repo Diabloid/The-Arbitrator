@@ -24,6 +24,10 @@ public class PauseMenuController : MonoBehaviour
 
     public static bool IsPaused { get; private set; } = false;
 
+    private Coroutine _pauseFadeCoroutine;
+    private Coroutine _panelTransitionCoroutine;
+    private Coroutine _missionFadeCoroutine;
+
     private void Start()
     {
         Time.timeScale = 1f;
@@ -36,15 +40,25 @@ public class PauseMenuController : MonoBehaviour
         SetupPanelInstant(_missionInfoGroup, false);
     }
 
+    private void OnDestroy()
+    {
+        if (IsPaused)
+        {
+            IsPaused = false;
+            Time.timeScale = 1f;
+        }
+    }
+
     private void Update()
     {
         if (Input.GetKeyDown(KeyCode.Escape))
         {
             bool isBoardOpen = BoardManager.Instance != null && BoardManager.Instance.IsBoardOpen;
             bool isDialogueOpen = DialogueManager.Instance != null && DialogueManager.Instance.IsDialogueActive;
+            bool isGameOver = GameOverController.Instance != null && GameOverController.Instance.IsGameOver;
             bool boardJustClosed = (Time.unscaledTime - BoardManager.LastCloseTime) < 0.1f;
 
-            if (isBoardOpen || isDialogueOpen || boardJustClosed) return;
+            if (isBoardOpen || isDialogueOpen || isGameOver || boardJustClosed) return;
 
             if (IsPaused) ResumeGame();
             else PauseGame();
@@ -56,6 +70,8 @@ public class PauseMenuController : MonoBehaviour
         IsPaused = true;
         Time.timeScale = 0f;
 
+        StopTransitionCoroutines();
+
         SetupPanelInstant(_mainButtonsGroup, true);
         SetupPanelInstant(_missionInfoGroup, true);
         SetupPanelInstant(_settingsGroup, false);
@@ -63,7 +79,10 @@ public class PauseMenuController : MonoBehaviour
 
         UpdateMissionInfo();
 
-        StartCoroutine(FadeCanvasGroup(_pauseScreenGroup, 0f, 1f, _fadeDuration, true));
+        if (_pauseScreenGroup != null)
+        {
+            RestartCoroutine(ref _pauseFadeCoroutine, FadeCanvasGroup(_pauseScreenGroup, _pauseScreenGroup.alpha, 1f, _fadeDuration, true));
+        }
     }
 
     public void ResumeGame()
@@ -71,7 +90,12 @@ public class PauseMenuController : MonoBehaviour
         IsPaused = false;
         Time.timeScale = 1f;
 
-        StartCoroutine(FadeCanvasGroup(_pauseScreenGroup, 1f, 0f, _fadeDuration, false));
+        StopTransitionCoroutines();
+
+        if (_pauseScreenGroup != null)
+        {
+            RestartCoroutine(ref _pauseFadeCoroutine, FadeCanvasGroup(_pauseScreenGroup, _pauseScreenGroup.alpha, 0f, _fadeDuration, false));
+        }
     }
 
     // Метод для оновлення справи
@@ -99,26 +123,57 @@ public class PauseMenuController : MonoBehaviour
     // Переходи
     public void OpenSettings()
     {
-        StartCoroutine(TransitionPanels(_mainButtonsGroup, _settingsGroup));
-        if (_missionInfoGroup != null) StartCoroutine(FadeCanvasGroup(_missionInfoGroup, 1f, 0f, _panelTransitionTime, false));
+        SwitchSubPanel(_mainButtonsGroup, _settingsGroup, false);
     }
 
     public void CloseSettings()
     {
-        StartCoroutine(TransitionPanels(_settingsGroup, _mainButtonsGroup));
-        if (_missionInfoGroup != null) StartCoroutine(FadeCanvasGroup(_missionInfoGroup, 0f, 1f, _panelTransitionTime, true));
+        SwitchSubPanel(_settingsGroup, _mainButtonsGroup, true);
     }
 
     public void OpenExitWarning()
     {
-        StartCoroutine(TransitionPanels(_mainButtonsGroup, _exitWarningGroup));
-        if (_missionInfoGroup != null) StartCoroutine(FadeCanvasGroup(_missionInfoGroup, 1f, 0f, _panelTransitionTime, false));
+        SwitchSubPanel(_mainButtonsGroup, _exitWarningGroup, false);
     }
 
     public void CloseExitWarning()
     {
-        StartCoroutine(TransitionPanels(_exitWarningGroup, _mainButtonsGroup));
-        if (_missionInfoGroup != null) StartCoroutine(FadeCanvasGroup(_missionInfoGroup, 0f, 1f, _panelTransitionTime, true));
+        SwitchSubPanel(_exitWarningGroup, _mainButtonsGroup, true);
+    }
+
+    private void SwitchSubPanel(CanvasGroup fromPanel, CanvasGroup toPanel, bool showMissionInfo)
+    {
+        RestartCoroutine(ref _panelTransitionCoroutine, TransitionPanels(fromPanel, toPanel));
+
+        if (_missionInfoGroup != null)
+        {
+            float targetAlpha = showMissionInfo ? 1f : 0f;
+            RestartCoroutine(ref _missionFadeCoroutine, FadeCanvasGroup(_missionInfoGroup, _missionInfoGroup.alpha, targetAlpha, _panelTransitionTime, showMissionInfo));
+        }
+    }
+
+    private void StopTransitionCoroutines()
+    {
+        if (_panelTransitionCoroutine != null)
+        {
+            StopCoroutine(_panelTransitionCoroutine);
+            _panelTransitionCoroutine = null;
+        }
+
+        if (_missionFadeCoroutine != null)
+        {
+            StopCoroutine(_missionFadeCoroutine);
+            _missionFadeCoroutine = null;
+        }
+    }
+
+    private void RestartCoroutine(ref Coroutine slot, IEnumerator routine)
+    {
+        if (slot != null)
+        {
+            StopCoroutine(slot);
+        }
+        slot = StartCoroutine(routine);
     }
 
     // Логіка кнопок
@@ -141,22 +196,33 @@ public class PauseMenuController : MonoBehaviour
 
     private IEnumerator TransitionPanels(CanvasGroup panelOut, CanvasGroup panelIn)
     {
-        panelOut.blocksRaycasts = false;
+        if (panelOut != null)
+        {
+            panelOut.blocksRaycasts = false;
+            yield return StartCoroutine(FadeCanvasGroup(panelOut, panelOut.alpha, 0f, _panelTransitionTime, false));
+        }
 
-        yield return StartCoroutine(FadeCanvasGroup(panelOut, 1f, 0f, _panelTransitionTime, false));
+        if (panelIn != null)
+        {
+            yield return StartCoroutine(FadeCanvasGroup(panelIn, panelIn.alpha, 1f, _panelTransitionTime, true));
+        }
 
-        yield return StartCoroutine(FadeCanvasGroup(panelIn, 0f, 1f, _panelTransitionTime, true));
+        _panelTransitionCoroutine = null;
     }
 
     private IEnumerator FadeCanvasGroup(CanvasGroup cg, float startAlpha, float endAlpha, float duration, bool enableRaycastsAtEnd)
     {
-        float elapsed = 0f;
+        if (cg == null) yield break;
 
-        while (elapsed < duration)
+        if (duration > 0f)
         {
-            elapsed += Time.unscaledDeltaTime;
-            cg.alpha = Mathf.Lerp(startAlpha, endAlpha, elapsed / duration);
-            yield return null;
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                cg.alpha = Mathf.Lerp(startAlpha, endAlpha, elapsed / duration);
+                yield return null;
+            }
         }
 
         cg.alpha = endAlpha;

@@ -170,7 +170,7 @@ public class PlayerCombat : MonoBehaviour
         }
 
         Debug.Log("BOOM! Приземлення!");
-        DealDamage(stats.airAttackDamage, new Vector2(stats.plungeRadius * 2.5f, 1f));
+        DealDamage(stats.airAttackDamage, new Vector2(stats.plungeRadius * 2.5f, 1f), true);
 
         yield return new WaitForSeconds(stats.impactRecoveryTime);
 
@@ -178,10 +178,10 @@ public class PlayerCombat : MonoBehaviour
         player.SetAttackingState(false);
     }
 
-    void DealDamage(int damage, Vector2 boxSize)
+    void DealDamage(int damage, Vector2 boxSize, bool isPlunge = false)
     {
-        // Центр удару. Якщо це Plunge - центр в ногах гравця. Якщо звичайна - в AttackPoint
-        Vector2 point = isPlunging ? (Vector2)transform.position : (Vector2)attackPoint.position;
+        // Центр удару: для Plunge симетрично від ніг гравця, для звичайної атаки — в AttackPoint
+        Vector2 point = (isPlunge || attackPoint == null) ? (Vector2)transform.position : (Vector2)attackPoint.position;
 
         Collider2D wallHit = Physics2D.OverlapBox(point, boxSize, 0f, environmentLayer);
         if (wallHit != null && wallSparkPrefab != null)

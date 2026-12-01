@@ -12,6 +12,11 @@ public class BatBT : BTree
 
     protected override Node SetupTree()
     {
+        float moveSpeed = (enemyStats != null) ? enemyStats.moveSpeed : 2f;
+        float cooldown = (enemyStats != null) ? enemyStats.attackRate : 2f;
+        Vector2 box = (enemyStats != null) ? enemyStats.attackBox : new Vector2(1.5f, 1f);
+        Vector2 offset = (enemyStats != null) ? enemyStats.attackOffset : new Vector2(0.5f, 0f);
+
         Animator animator = GetComponent<Animator>();
         EnemyCombat combat = GetComponent<EnemyCombat>();
 
@@ -28,15 +33,15 @@ public class BatBT : BTree
         Node attackSeq = new Sequence(new List<Node>
         {
             new CheckInStrikePosition(transform, myFlankPosition, 0.8f),
-            new CheckAttackBox(transform, enemyStats.attackBox, enemyStats.attackOffset, playerLayer),
-            new TaskAttack(transform, enemyStats, animator, enemyStats.attackRate, 2)
+            new CheckAttackBox(transform, box, offset, playerLayer),
+            new TaskAttack(transform, enemyStats, animator, cooldown, 2)
         });
 
         // 2. ПОЛЬОТНА ПОГОНЯ
         Node chaseSeq = new Sequence(new List<Node>
         {
             new CheckTargetInFOV(transform, visionBox, Vector2.zero, playerLayer, alertPrefab, default),
-            new TaskFlyChase(transform, enemyStats.moveSpeed, animator, myFlankPosition)
+            new TaskFlyChase(transform, moveSpeed, animator, myFlankPosition)
         });
 
         // 3. ЗБИРАЄМО ДЕРЕВО
@@ -57,6 +62,7 @@ public class BatBT : BTree
     // Допоміжний метод для налаштування зору в Інспекторі
     private void OnDrawGizmosSelected()
     {
+        if (transform == null) return;
         Gizmos.color = Color.yellow;
         Gizmos.DrawWireCube(transform.position, visionBox);
     }

@@ -53,6 +53,7 @@ public class PlayerController : MonoBehaviour
     private bool _wasCircleGrounded = false; // Пам'ять про попередній кадр
     [HideInInspector] public Vector3 lastSafePosition; // Пам'ять для води
     private Coroutine _activeLunge;
+    private Coroutine _hurtCoroutine;
     public bool CanControl => !_isHurting && !_isDead && !isLunging && !_isHealing && canMove; // Чи можемо ми зараз керувати персонажем?
     public bool IsRolling => isRolling;
 
@@ -438,12 +439,13 @@ public class PlayerController : MonoBehaviour
         if (isLunging) StopLunge();
 
         // Запускаємо анімацію
-        anim.SetTrigger(GameConstants.AnimParams.Hit);
+        if (anim != null) anim.SetTrigger(GameConstants.AnimParams.Hit);
         _isHurting = true;
 
-        rb.linearVelocity = Vector2.zero;
+        if (rb != null) rb.linearVelocity = Vector2.zero;
 
-        StartCoroutine(StopHurt(0.4f));
+        if (_hurtCoroutine != null) StopCoroutine(_hurtCoroutine);
+        _hurtCoroutine = StartCoroutine(StopHurt(0.4f));
     }
 
     public void OnDeath()
@@ -466,6 +468,7 @@ public class PlayerController : MonoBehaviour
     {
         yield return new WaitForSeconds(duration);
         _isHurting = false;
+        _hurtCoroutine = null;
     }
 
     private void HealPlayer()

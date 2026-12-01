@@ -89,6 +89,10 @@ public class MauriceBoss : MonoBehaviour
     private Coroutine _delayedExplosionCoroutine;
     private Coroutine _burstExplosionCoroutine;
     private readonly List<Coroutine> _spawnCoroutines = new List<Coroutine>();
+    private Coroutine _playerStunCoroutine;
+    private int _cachedPlayerOriginalLayer = -1;
+    private PlayerController _stunnedPlayerController;
+    private EntityHealth _stunnedPlayerHealth;
     private bool _isFightStarted = false;
     private SpriteRenderer _bossSprite;
     private bool _isLevitating = true;
@@ -344,45 +348,87 @@ public class MauriceBoss : MonoBehaviour
         {
             if (hit.CompareTag(GameConstants.Tags.Player))
             {
-                EntityHealth playerHealth = hit.GetComponent<EntityHealth>();
-                if (playerHealth != null) playerHealth.TakeDamage(knockbackDamage);
-
-                Rigidbody2D rb = hit.GetComponent<Rigidbody2D>();
-                PlayerController pc = hit.GetComponent<PlayerController>();
-
-                if (rb != null && pc != null)
-                {
-                    rb.linearVelocity = Vector2.zero;
-                    float pushDirX = hit.transform.position.x > transform.position.x ? 1f : -1f;
-                    Vector2 pushVector = new Vector2(pushDirX, 0f);
-                    rb.AddForce(pushVector * knockbackForce, ForceMode2D.Impulse);
-
-                    int originalLayer = hit.gameObject.layer;
-                    int flightLayerIndex = LayerMask.NameToLayer(flightLayerName);
-
-                    if (flightLayerIndex != -1)
-                    {
-                        hit.gameObject.layer = flightLayerIndex;
-                    }
-
-                    StartCoroutine(StunPlayerRoutine(pc, playerHealth, originalLayer, 1.5f));
-                }
+                ApplyKnockbackToPlayer(hit, knockbackDamage, knockbackForce, 1.5f, true);
             }
         }
     }
 
-    private IEnumerator StunPlayerRoutine(PlayerController pc, EntityHealth pHealth, int originalLayer, float duration)
+    private void ApplyKnockbackToPlayer(Collider2D playerCollider, int damage, float force, float stunDuration, bool switchToFlightLayer)
     {
-        pc.canMove = false;
+        EntityHealth playerHealth = playerCollider.GetComponent<EntityHealth>();
+        if (playerHealth != null)
+        {
+            playerHealth.TakeDamage(damage);
+            if (playerHealth.currentHealth <= 0) return;
+        }
 
+        Rigidbody2D rb = playerCollider.GetComponent<Rigidbody2D>();
+        PlayerController pc = playerCollider.GetComponent<PlayerController>();
+        if (rb == null || pc == null) return;
+
+        if (rb.bodyType != RigidbodyType2D.Static)
+        {
+            rb.linearVelocity = Vector2.zero;
+            float pushDirX = playerCollider.transform.position.x > transform.position.x ? 1f : -1f;
+            rb.AddForce(new Vector2(pushDirX, 0f) * force, ForceMode2D.Impulse);
+        }
+
+        // Кешуємо реальний початковий шар гравця лише якщо він ще не в стані оглушення
+        if (_cachedPlayerOriginalLayer == -1)
+        {
+            _cachedPlayerOriginalLayer = playerCollider.gameObject.layer;
+        }
+
+        if (switchToFlightLayer)
+        {
+            int flightLayerIndex = LayerMask.NameToLayer(flightLayerName);
+            if (flightLayerIndex != -1)
+            {
+                playerCollider.gameObject.layer = flightLayerIndex;
+            }
+        }
+
+        StopManagedCoroutine(ref _playerStunCoroutine);
+        _playerStunCoroutine = StartCoroutine(StunPlayerRoutine(pc, playerHealth, stunDuration));
+    }
+
+    private IEnumerator StunPlayerRoutine(PlayerController pc, EntityHealth pHealth, float duration)
+    {
+        _stunnedPlayerController = pc;
+        _stunnedPlayerHealth = pHealth;
+
+        pc.canMove = false;
         if (pHealth != null) pHealth.isInvincible = true;
 
         yield return new WaitForSeconds(duration);
 
-        pc.canMove = true;
+        RestoreStunnedPlayer();
+        _playerStunCoroutine = null;
+    }
 
-        pc.gameObject.layer = originalLayer;
-        if (pHealth != null) pHealth.isInvincible = false;
+    private void RestoreStunnedPlayer()
+    {
+        if (_stunnedPlayerController != null)
+        {
+            if (_cachedPlayerOriginalLayer != -1)
+            {
+                _stunnedPlayerController.gameObject.layer = _cachedPlayerOriginalLayer;
+            }
+
+            if (_stunnedPlayerHealth == null || _stunnedPlayerHealth.currentHealth > 0)
+            {
+                _stunnedPlayerController.canMove = true;
+            }
+        }
+
+        if (_stunnedPlayerHealth != null)
+        {
+            _stunnedPlayerHealth.isInvincible = false;
+        }
+
+        _cachedPlayerOriginalLayer = -1;
+        _stunnedPlayerController = null;
+        _stunnedPlayerHealth = null;
     }
 
     // ФАЗА 3: ЩИТ
@@ -553,23 +599,7 @@ public class MauriceBoss : MonoBehaviour
         {
             if (hit.CompareTag(GameConstants.Tags.Player))
             {
-                EntityHealth playerHealth = hit.GetComponent<EntityHealth>();
-                if (playerHealth != null) playerHealth.TakeDamage(knockbackDamage * 2);
-
-                Rigidbody2D rb = hit.GetComponent<Rigidbody2D>();
-                PlayerController pc = hit.GetComponent<PlayerController>();
-
-                if (rb != null && pc != null)
-                {
-                    rb.linearVelocity = Vector2.zero;
-                    float pushDirX = hit.transform.position.x > transform.position.x ? 1f : -1f;
-                    Vector2 pushVector = new Vector2(pushDirX, 0f);
-                    rb.AddForce(pushVector * phase5KnockbackForce, ForceMode2D.Impulse);
-
-                    int originalLayer = hit.gameObject.layer;
-
-                    StartCoroutine(StunPlayerRoutine(pc, playerHealth, originalLayer, 2f));
-                }
+                ApplyKnockbackToPlayer(hit, knockbackDamage * 2, phase5KnockbackForce, 2f, false);
             }
         }
     }
@@ -848,6 +878,8 @@ public class MauriceBoss : MonoBehaviour
 
     private void OnDestroy()
     {
+        RestoreStunnedPlayer();
+
         if (_health != null)
         {
             _health.OnHit -= HandleHit;

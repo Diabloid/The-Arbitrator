@@ -67,18 +67,14 @@ public class TaskPatrol : Node
         // Перевірка 2
         bool isWall = AIUtils.IsWallAhead(_transform, _wallLayer, 0.6f);
 
-        // Перевірка 3
-        float dist = Vector2.Distance(_transform.position, _startPosition);
-        bool isTooFar = (_patrolRange > 0) && (dist >= _patrolRange);
-
+        // Перевірка 3 (спрацьовує лише при русі ВІД стартової точки, щоб ворог міг повернутися назад)
+        float offsetX = _transform.position.x - _startPosition.x;
+        bool movingAway = (_movingRight && offsetX > 0f) || (!_movingRight && offsetX < 0f);
+        bool isTooFar = (_patrolRange > 0f) && movingAway && (Mathf.Abs(offsetX) >= _patrolRange);
 
         // Приймаємо рішення
         if (isLedge || isWall || isTooFar)
         {
-            if (isLedge) Debug.Log($"[{_transform.name}] STOP: Яма попереду!");
-            if (isWall) Debug.Log($"[{_transform.name}] STOP: Стіна!");
-            if (isTooFar) Debug.Log($"[{_transform.name}] STOP: Ліміт дистанції ({dist})!");
-
             StopMovement();
             _waiting = true;
             _waitCounter = 0f;
@@ -94,15 +90,21 @@ public class TaskPatrol : Node
 
     private void Move()
     {
-        float moveX = _movingRight ? _speed : -_speed;
-        _rb.linearVelocity = new Vector2(moveX, _rb.linearVelocity.y);
+        if (_rb != null)
+        {
+            float moveX = _movingRight ? _speed : -_speed;
+            _rb.linearVelocity = new Vector2(moveX, _rb.linearVelocity.y);
+        }
 
         if (_animator != null) _animator.SetBool(GameConstants.AnimParams.IsMoving, true);
     }
 
     private void StopMovement()
     {
-        _rb.linearVelocity = new Vector2(0, _rb.linearVelocity.y);
+        if (_rb != null)
+        {
+            _rb.linearVelocity = new Vector2(0, _rb.linearVelocity.y);
+        }
 
         if (_animator != null) _animator.SetBool(GameConstants.AnimParams.IsMoving, false);
     }

@@ -5,6 +5,7 @@ using System.Collections;
 public class GameOverController : MonoBehaviour
 {
     public static GameOverController Instance { get; private set; }
+    public bool IsGameOver { get; private set; } = false;
 
     [Header("UI Панелі")]
     [SerializeField] private CanvasGroup _gameOverPanelGroup;
@@ -28,6 +29,8 @@ public class GameOverController : MonoBehaviour
 
     private void Start()
     {
+        IsGameOver = false;
+
         // На старті гри ховаємо панель
         if (_gameOverPanelGroup != null)
         {
@@ -39,6 +42,9 @@ public class GameOverController : MonoBehaviour
 
     public void TriggerGameOver()
     {
+        if (IsGameOver) return;
+        IsGameOver = true;
+
         if (_hudPanel != null) _hudPanel.SetActive(false);
 
         Time.timeScale = 0f;
@@ -51,6 +57,7 @@ public class GameOverController : MonoBehaviour
 
     public void RestartLevel()
     {
+        IsGameOver = false;
         Time.timeScale = 1f;
 
         if (SaveManager.Instance != null)
@@ -61,6 +68,7 @@ public class GameOverController : MonoBehaviour
 
     public void GoToMainMenu()
     {
+        IsGameOver = false;
         Time.timeScale = 1f;
         LoadingScreenManager.LoadSceneOrFallback(0);
     }

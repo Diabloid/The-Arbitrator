@@ -39,6 +39,8 @@ public class WaterSlimeAmbush : MonoBehaviour
 
     private IEnumerator SpawnAndJumpRoutine()
     {
+        if (slimePrefab == null || waterSpawnPoint == null) yield break;
+
         GameObject slime = Instantiate(slimePrefab, waterSpawnPoint.position, Quaternion.identity);
 
         EnemyTracker tracker = slime.GetComponent<EnemyTracker>();
@@ -61,7 +63,11 @@ public class WaterSlimeAmbush : MonoBehaviour
 
         if (slime != null && bTree != null)
         {
-            bTree.enabled = true;
+            EntityHealth slimeHealth = slime.GetComponent<EntityHealth>();
+            if (slimeHealth == null || slimeHealth.currentHealth > 0)
+            {
+                bTree.enabled = true;
+            }
         }
     }
 

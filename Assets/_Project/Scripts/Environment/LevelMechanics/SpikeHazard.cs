@@ -22,12 +22,13 @@ public class SpikeHazard : MonoBehaviour
 
         if (health != null && controller != null)
         {
-            // Якщо Айвен невразливий
-            if (controller.isInvincible) return;
+            // Якщо Айвен невразливий або вже мертвий
+            if (controller.isInvincible || health.currentHealth <= 0) return;
 
-            // 1. Наносимо урон
+            // 1. Наносимо урон (PlayerHealthRole сам викличе controller.OnTakeDamage, якщо гравець виживе)
             health.TakeDamage(spikeDamage);
-            controller.OnTakeDamage();
+
+            if (health.currentHealth <= 0) return;
 
             // 2. Фізика відкидання
             Rigidbody2D rb = player.GetComponent<Rigidbody2D>();

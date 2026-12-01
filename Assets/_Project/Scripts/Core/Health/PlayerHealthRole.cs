@@ -28,14 +28,9 @@ public class PlayerHealthRole : IHealthRole
     {
         CinemachineShake.Instance?.ShakeCamera(5f, 0.1f);
 
-        if (_owner.currentHealth > 0 && _owner.anim != null)
+        if (_owner.currentHealth > 0 && _playerController != null)
         {
-            _owner.anim.SetTrigger(GameConstants.AnimParams.Hit);
-
-            if (_playerController != null)
-            {
-                _playerController.OnTakeDamage();
-            }
+            _playerController.OnTakeDamage();
         }
     }
 

@@ -19,6 +19,9 @@ public class MainMenuController : MonoBehaviour
     [SerializeField] private Button _playButton;
     [SerializeField] private Button _quitButton;
 
+    private Coroutine _blackScreenCoroutine;
+    private Coroutine _panelTransitionCoroutine;
+
     private void Start()
     {
         if (_blackScreen != null)
@@ -26,7 +29,7 @@ public class MainMenuController : MonoBehaviour
             _blackScreen.alpha = 1f;
             _blackScreen.blocksRaycasts = true;
 
-            StartCoroutine(FadeCanvasGroup(_blackScreen, 1f, 0f, _startupFadeDuration, true));
+            _blackScreenCoroutine = StartCoroutine(FadeCanvasGroup(_blackScreen, 1f, 0f, _startupFadeDuration, true));
         }
 
         SetupPanelInstant(_mainPanel, true);
@@ -37,12 +40,14 @@ public class MainMenuController : MonoBehaviour
 
     public void OpenSettings()
     {
-        StartCoroutine(TransitionPanels(_mainPanel, _settingsPanel));
+        if (_panelTransitionCoroutine != null) StopCoroutine(_panelTransitionCoroutine);
+        _panelTransitionCoroutine = StartCoroutine(TransitionPanels(_mainPanel, _settingsPanel));
     }
 
     public void CloseSettings()
     {
-        StartCoroutine(TransitionPanels(_settingsPanel, _mainPanel));
+        if (_panelTransitionCoroutine != null) StopCoroutine(_panelTransitionCoroutine);
+        _panelTransitionCoroutine = StartCoroutine(TransitionPanels(_settingsPanel, _mainPanel));
     }
 
     // Методи для кнопок "Грати" та "Вихід"
@@ -54,7 +59,8 @@ public class MainMenuController : MonoBehaviour
         if (_blackScreen != null)
         {
             _blackScreen.blocksRaycasts = true;
-            StartCoroutine(FadeCanvasGroup(_blackScreen, 0f, 1f, _actionDelay, false));
+            if (_blackScreenCoroutine != null) StopCoroutine(_blackScreenCoroutine);
+            _blackScreenCoroutine = StartCoroutine(FadeCanvasGroup(_blackScreen, _blackScreen.alpha, 1f, _actionDelay, false));
         }
 
         StartCoroutine(PlayGameRoutine());
@@ -70,7 +76,7 @@ public class MainMenuController : MonoBehaviour
 
     private IEnumerator PlayGameRoutine()
     {
-        yield return new WaitForSeconds(_actionDelay);
+        yield return new WaitForSecondsRealtime(_actionDelay);
 
         if (SaveManager.Instance != null)
         {
@@ -84,31 +90,41 @@ public class MainMenuController : MonoBehaviour
 
     private IEnumerator QuitGameRoutine()
     {
-        yield return new WaitForSeconds(_actionDelay);
+        yield return new WaitForSecondsRealtime(_actionDelay);
         Application.Quit();
     }
 
     private IEnumerator TransitionPanels(CanvasGroup panelOut, CanvasGroup panelIn)
     {
-        panelOut.blocksRaycasts = false;
+        if (panelOut != null)
+        {
+            panelOut.blocksRaycasts = false;
+            yield return StartCoroutine(FadeCanvasGroup(panelOut, panelOut.alpha, 0f, _panelTransitionTime, false));
+        }
 
-        yield return StartCoroutine(FadeCanvasGroup(panelOut, 1f, 0f, _panelTransitionTime, false));
+        if (panelIn != null)
+        {
+            yield return StartCoroutine(FadeCanvasGroup(panelIn, panelIn.alpha, 1f, _panelTransitionTime, false));
+            panelIn.blocksRaycasts = true;
+        }
 
-        yield return StartCoroutine(FadeCanvasGroup(panelIn, 0f, 1f, _panelTransitionTime, false));
-
-        panelIn.blocksRaycasts = true;
+        _panelTransitionCoroutine = null;
     }
 
     // Універсальний математичний метод для зміни Alpha
     private IEnumerator FadeCanvasGroup(CanvasGroup cg, float startAlpha, float endAlpha, float duration, bool disableRaycastOnFinish)
     {
-        float elapsed = 0f;
+        if (cg == null) yield break;
 
-        while (elapsed < duration)
+        if (duration > 0f)
         {
-            elapsed += Time.deltaTime;
-            cg.alpha = Mathf.Lerp(startAlpha, endAlpha, elapsed / duration);
-            yield return null;
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                cg.alpha = Mathf.Lerp(startAlpha, endAlpha, elapsed / duration);
+                yield return null;
+            }
         }
 
         cg.alpha = endAlpha;
