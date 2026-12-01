@@ -19,6 +19,7 @@ public class BossHealthUI : MonoBehaviour
 
     private float _targetFillAmount = 1f;
     private CanvasGroup _canvasGroup;
+    private int _lastDisplayedPercent = -1;
 
     private void Awake()
     {
@@ -40,7 +41,7 @@ public class BossHealthUI : MonoBehaviour
 
         if (bossHealth != null && fillImage != null)
         {
-            _targetFillAmount = (float)bossHealth.currentHealth / bossHealth.stats.maxHealth;
+            _targetFillAmount = (float)bossHealth.currentHealth / bossHealth.MaxHealth;
             fillImage.fillAmount = _targetFillAmount;
         }
     }
@@ -49,7 +50,7 @@ public class BossHealthUI : MonoBehaviour
     {
         if (bossHealth == null) return;
 
-        float maxHp = bossHealth.stats.maxHealth;
+        float maxHp = bossHealth.MaxHealth;
         float currentHp = bossHealth.currentHealth;
 
         if (maxHp > 0) _targetFillAmount = currentHp / maxHp;
@@ -61,11 +62,15 @@ public class BossHealthUI : MonoBehaviour
 
         if (percentText != null)
         {
-            int percent = Mathf.RoundToInt(_targetFillAmount * 100f);
-            percentText.text = Mathf.Max(0, percent).ToString() + "%";
+            int percent = Mathf.Max(0, Mathf.RoundToInt(_targetFillAmount * 100f));
+            if (percent != _lastDisplayedPercent)
+            {
+                _lastDisplayedPercent = percent;
+                percentText.text = $"{percent}%";
+            }
         }
 
-        if (hideWhenDead && currentHp <= 0 && _canvasGroup.alpha > 0)
+        if (hideWhenDead && currentHp <= 0 && _canvasGroup != null && _canvasGroup.alpha > 0)
         {
             _canvasGroup.alpha -= Time.deltaTime;
         }

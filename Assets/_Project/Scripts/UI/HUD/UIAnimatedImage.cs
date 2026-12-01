@@ -42,9 +42,14 @@ public class UIAnimatedImage : MonoBehaviour
 
     private IEnumerator PlayAnimation()
     {
-        float frameWait = 1f / frameRate;
+        if (_targetImage == null || animationSprites == null || animationSprites.Length == 0) yield break;
+
+        float frameWait = frameRate > 0f ? 1f / frameRate : 0.1f;
 
         WaitForSeconds scaledFrameWait = new WaitForSeconds(frameWait);
+        WaitForSecondsRealtime realtimeFrameWait = new WaitForSecondsRealtime(frameWait);
+        WaitForSeconds scaledFixedPause = randomPause ? null : new WaitForSeconds(pauseDuration);
+        WaitForSecondsRealtime realtimeFixedPause = randomPause ? null : new WaitForSecondsRealtime(pauseDuration);
 
         while (true)
         {
@@ -54,7 +59,7 @@ public class UIAnimatedImage : MonoBehaviour
                 _targetImage.sprite = animationSprites[i];
 
                 if (ignoreTimeScale)
-                    yield return new WaitForSecondsRealtime(frameWait);
+                    yield return realtimeFrameWait;
                 else
                     yield return scaledFrameWait;
             }
@@ -63,12 +68,21 @@ public class UIAnimatedImage : MonoBehaviour
             _targetImage.sprite = animationSprites[0];
 
             // 3. Чекаємо паузу між циклами
-            float wait = randomPause ? Random.Range(pauseDuration * 0.5f, pauseDuration * 1.5f) : pauseDuration;
-
-            if (ignoreTimeScale)
-                yield return new WaitForSecondsRealtime(wait);
+            if (randomPause)
+            {
+                float wait = Random.Range(pauseDuration * 0.5f, pauseDuration * 1.5f);
+                if (ignoreTimeScale)
+                    yield return new WaitForSecondsRealtime(wait);
+                else
+                    yield return new WaitForSeconds(wait);
+            }
             else
-                yield return new WaitForSeconds(wait);
+            {
+                if (ignoreTimeScale)
+                    yield return realtimeFixedPause;
+                else
+                    yield return scaledFixedPause;
+            }
         }
     }
 }

@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+п»їusing System.Collections.Generic;
 
 namespace BehaviorTree
 {
@@ -9,14 +9,14 @@ namespace BehaviorTree
         FAILURE
     }
 
-    // Базовий клас для всіх вузлів дерева поведінки
+    // Р‘Р°Р·РѕРІРёР№ РєР»Р°СЃ РґР»СЏ РІСЃС–С… РІСѓР·Р»С–РІ РґРµСЂРµРІР° РїРѕРІРµРґС–РЅРєРё
     public class Node
     {
-        protected NodeState state;                          // Поточний стан вузла
-        public Node parent;                                 // Посилання на батьківський вузол
-        protected List<Node> children = new List<Node>();   // Список дочірніх вузлів
+        protected NodeState state;                          // РџРѕС‚РѕС‡РЅРёР№ СЃС‚Р°РЅ РІСѓР·Р»Р°
+        public Node parent;                                 // РџРѕСЃРёР»Р°РЅРЅСЏ РЅР° Р±Р°С‚СЊРєС–РІСЃСЊРєРёР№ РІСѓР·Р»
+        protected List<Node> children = new List<Node>();   // РЎРїРёСЃРѕРє РґРѕС‡С–СЂРЅС–С… РІСѓР·Р»С–РІ
 
-        // Конструктор: додаємо дітей
+        // РљРѕРЅСЃС‚СЂСѓРєС‚РѕСЂ: РґРѕРґР°С”РјРѕ РґС–С‚РµР№
         public Node() { parent = null; }
         public Node(List<Node> children) { Attach(children); }
 
@@ -31,7 +31,7 @@ namespace BehaviorTree
 
         public virtual NodeState Evaluate() => NodeState.FAILURE;
 
-        // Зберігання даних
+        // Р—Р±РµСЂС–РіР°РЅРЅСЏ РґР°РЅРёС…
         private Dictionary<string, object> _dataContext = new Dictionary<string, object>();
 
         public void SetData(string key, object value)
@@ -39,35 +39,28 @@ namespace BehaviorTree
             _dataContext[key] = value;
         }
 
+        // Р›С–РЅС–Р№РЅРёР№ РїРѕС€СѓРє РІРіРѕСЂСѓ РїРѕ РґРµСЂРµРІСѓ O(N) Р±РµР· РєРІР°РґСЂР°С‚РёС‡РЅРѕС— СЂРµРєСѓСЂСЃС–С—
         public object GetData(string key)
         {
-            object value = null;
-            if (_dataContext.TryGetValue(key, out value)) return value;
-
-            // Якщо тут немає, шукаємо у батька
-            Node node = parent;
-            while (node != null)
+            for (Node current = this; current != null; current = current.parent)
             {
-                value = node.GetData(key);
-                if (value != null) return value;
-                node = node.parent;
+                if (current._dataContext.TryGetValue(key, out object value) && value != null)
+                {
+                    return value;
+                }
             }
             return null;
         }
 
+        // Р›С–РЅС–Р№РЅРµ РѕС‡РёС‰РµРЅРЅСЏ РєР»СЋС‡Р° РІРіРѕСЂСѓ РїРѕ РґРµСЂРµРІСѓ O(N)
         public bool ClearData(string key)
         {
-            if (_dataContext.ContainsKey(key))
+            for (Node current = this; current != null; current = current.parent)
             {
-                _dataContext.Remove(key);
-                return true;
-            }
-            Node node = parent;
-            while (node != null)
-            {
-                bool cleared = node.ClearData(key);
-                if (cleared) return true;
-                node = node.parent;
+                if (current._dataContext.Remove(key))
+                {
+                    return true;
+                }
             }
             return false;
         }

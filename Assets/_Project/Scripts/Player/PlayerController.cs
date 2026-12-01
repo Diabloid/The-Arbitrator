@@ -50,16 +50,32 @@ public class PlayerController : MonoBehaviour
     private bool _isHealing = false;        // Чи ми зараз в стані лікування?
     private bool _isJumping = false;        // Чи ми зараз стрибнули навмисно?
     private float _defaultGravity;          // Для збереження оригінальної гравітації
+    private RigidbodyConstraints2D _defaultConstraints;
     private bool _wasCircleGrounded = false; // Пам'ять про попередній кадр
     [HideInInspector] public Vector3 lastSafePosition; // Пам'ять для води
     private Coroutine _activeLunge;
     private Coroutine _hurtCoroutine;
+    private int _hazardsLayerMask;
+    private PlayerAudio _playerAudio;
+    private EntityHealth _entityHealth;
+    private Collider2D _mainCollider;
+    private readonly Collider2D[] _autoTurnBuffer = new Collider2D[16];
     public bool CanControl => !_isHurting && !_isDead && !isLunging && !_isHealing && canMove; // Чи можемо ми зараз керувати персонажем?
     public bool IsRolling => isRolling;
 
     void Start()
     {
-        if (rb != null) _defaultGravity = rb.gravityScale;
+        if (rb == null) rb = GetComponent<Rigidbody2D>();
+        if (rb != null)
+        {
+            _defaultGravity = rb.gravityScale;
+            _defaultConstraints = rb.constraints;
+        }
+
+        _hazardsLayerMask = LayerMask.GetMask(GameConstants.Layers.Hazards);
+        _playerAudio = GetComponent<PlayerAudio>();
+        _entityHealth = GetComponent<EntityHealth>();
+        _mainCollider = GetComponent<Collider2D>();
 
         if (playerCollider != null)
         {
@@ -181,7 +197,7 @@ public class PlayerController : MonoBehaviour
         isGrounded = circleGround || hit;
         Vector2 currentSlopeNormal = hit ? hit.normal : Vector2.up;
         float currentSlopeAngle = Vector2.Angle(currentSlopeNormal, Vector2.up);
-        bool isHazardUnderFeet = Physics2D.OverlapCircle(groundCheck.position, 0.3f, LayerMask.GetMask(GameConstants.Layers.Hazards));
+        bool isHazardUnderFeet = Physics2D.OverlapCircle(groundCheck.position, 0.3f, _hazardsLayerMask);
         float edgeCheckDist = 0.3f;
         bool isLeftSafe = Physics2D.Raycast(groundCheck.position + Vector3.left * edgeCheckDist, Vector2.down, 0.5f, groundLayer);
         bool isRightSafe = Physics2D.Raycast(groundCheck.position + Vector3.right * edgeCheckDist, Vector2.down, 0.5f, groundLayer);
@@ -321,7 +337,7 @@ public class PlayerController : MonoBehaviour
     private void Jump()
     {
         _isJumping = true;
-        GetComponent<PlayerAudio>().PlayJump();
+        if (_playerAudio != null) _playerAudio.PlayJump();
         rb.linearVelocity = new Vector2(rb.linearVelocity.x, 0);
         rb.AddForce(Vector2.up * stats.jumpForce, ForceMode2D.Impulse);
     }
@@ -332,7 +348,7 @@ public class PlayerController : MonoBehaviour
         canRoll = false;   // Вимикаємо можливість перекату
         isRolling = true;  // Вмикаємо стан
         isInvincible = true;
-        GetComponent<PlayerAudio>().PlayRoll();
+        if (_playerAudio != null) _playerAudio.PlayRoll();
 
         // Запускаємо анімацію
         if (anim != null) anim.SetBool(GameConstants.AnimParams.IsRolling, true);
@@ -473,13 +489,14 @@ public class PlayerController : MonoBehaviour
 
     private void HealPlayer()
     {
-        EntityHealth health = GetComponent<EntityHealth>();
+        if (_isHealing || _isDead) return;
+        if (_entityHealth == null) _entityHealth = GetComponent<EntityHealth>();
 
         // Перевірки: чи є здоров'я? чи ми не повні? чи є банки?
-        if (health != null && health.currentHealth < health.stats.maxHealth)
+        if (_entityHealth != null && _entityHealth.currentHealth < _entityHealth.MaxHealth)
         {
             // Пробуємо взяти банку зі статів
-            if (stats.UseHealGem())
+            if (stats != null && stats.UseHealGem())
             {
                 StartCoroutine(HealRoutine());
             }
@@ -492,44 +509,63 @@ public class PlayerController : MonoBehaviour
 
     private IEnumerator HealRoutine()
     {
+        if (_isDead) yield break;
+
         isAttacking = false;
         _isHealing = true;
 
-        anim.SetTrigger(GameConstants.AnimParams.Heal);
+        if (anim != null) anim.SetTrigger(GameConstants.AnimParams.Heal);
 
-        rb.linearVelocity = new Vector2(0, rb.linearVelocity.y);
-        RigidbodyConstraints2D originalConstraints = rb.constraints;
-        rb.constraints = RigidbodyConstraints2D.FreezePositionX | RigidbodyConstraints2D.FreezeRotation;
+        if (rb != null) rb.linearVelocity = new Vector2(0, rb.linearVelocity.y);
+        RigidbodyConstraints2D originalConstraints = rb != null ? rb.constraints : _defaultConstraints;
+        if (rb != null) rb.constraints = RigidbodyConstraints2D.FreezePositionX | RigidbodyConstraints2D.FreezeRotation;
 
         yield return new WaitForSeconds(0.5f);
 
-        // Лікуємо
-        GetComponent<EntityHealth>().Heal(stats.healAmount);
+        if (rb != null) rb.constraints = originalConstraints;
 
-        // Відновлюємо рух
-        rb.constraints = originalConstraints;
+        if (_isDead)
+        {
+            _isHealing = false;
+            yield break;
+        }
+
+        // Лікуємо
+        if (_entityHealth != null && stats != null)
+        {
+            _entityHealth.Heal(stats.healAmount);
+        }
 
         _isHealing = false;
     }
 
-    // Авто-розворот до найближчого ворога в радіусі 3 метрів
+    // Авто-розворот до найближчого ворога в радіусі 3 метрів (без GC-алокацій)
     public void AutoTurnToEnemy(LayerMask enemyLayer)
     {
-        // Шукаємо всіх ворогів у радіусі 3 метрів
-        Collider2D[] enemies = Physics2D.OverlapCircleAll(transform.position, 3f, enemyLayer);
+        ContactFilter2D enemyFilter = new ContactFilter2D
+        {
+            useLayerMask = true,
+            layerMask = enemyLayer,
+            useTriggers = Physics2D.queriesHitTriggers
+        };
 
-        if (enemies.Length > 0)
+        int hitCount = Physics2D.OverlapCircle(transform.position, 3f, enemyFilter, _autoTurnBuffer);
+
+        if (hitCount > 0)
         {
             Transform closestEnemy = null;
-            float minDistance = Mathf.Infinity;
+            float minDistanceSqr = Mathf.Infinity;
 
             // Визначаємо найближчого
-            foreach (Collider2D enemy in enemies)
+            for (int i = 0; i < hitCount; i++)
             {
-                float dist = Vector2.Distance(transform.position, enemy.transform.position);
-                if (dist < minDistance)
+                Collider2D enemy = _autoTurnBuffer[i];
+                if (enemy == null) continue;
+
+                float distSqr = ((Vector2)enemy.transform.position - (Vector2)transform.position).sqrMagnitude;
+                if (distSqr < minDistanceSqr)
                 {
-                    minDistance = dist;
+                    minDistanceSqr = distSqr;
                     closestEnemy = enemy.transform;
                 }
             }
@@ -537,31 +573,56 @@ public class PlayerController : MonoBehaviour
             // Розворот до найближчого
             if (closestEnemy != null)
             {
-                Debug.Log($"[AutoTurn] Бачу: {closestEnemy.name} | Його X: {closestEnemy.position.x} | Мій X: {transform.position.x}");
-
                 if ((closestEnemy.position.x < transform.position.x && isFacingRight) ||
                     (closestEnemy.position.x > transform.position.x && !isFacingRight))
                 {
-                    Debug.Log("[AutoTurn] Розворот виконано!");
                     Flip();
                 }
             }
-        }
-        else
-        {
-            // Якщо сканер порожній, ми теж це побачимо
-            Debug.Log("[AutoTurn] В радіусі 3 метрів ворогів на шарі Enemy НЕ ЗНАЙДЕНО!");
         }
     }
 
     public void ResetStateAfterDeath()
     {
+        if (_hurtCoroutine != null)
+        {
+            StopCoroutine(_hurtCoroutine);
+            _hurtCoroutine = null;
+        }
+
+        if (_activeLunge != null)
+        {
+            StopCoroutine(_activeLunge);
+            _activeLunge = null;
+        }
+
         _isDead = false;
+        _isHurting = false;
+        _isHealing = false;
         isAttacking = false;
+        isRolling = false;
+        canRoll = true;
+        isInvincible = false;
+        canMove = true;
+        isLunging = false;
 
-        if (rb != null) rb.bodyType = RigidbodyType2D.Dynamic;
+        if (trailRenderer != null) trailRenderer.emitting = false;
 
-        var coll = GetComponent<Collider2D>();
+        if (playerCollider != null && _defaultColliderSize != Vector2.zero)
+        {
+            playerCollider.size = _defaultColliderSize;
+            playerCollider.offset = _defaultColliderOffset;
+        }
+
+        if (rb != null)
+        {
+            rb.bodyType = RigidbodyType2D.Dynamic;
+            rb.constraints = _defaultConstraints != RigidbodyConstraints2D.None
+                ? _defaultConstraints
+                : RigidbodyConstraints2D.FreezeRotation;
+        }
+
+        Collider2D coll = _mainCollider != null ? _mainCollider : GetComponent<Collider2D>();
         if (coll != null) coll.enabled = true;
 
         if (anim != null) anim.Play(GameConstants.AnimStates.Idle);

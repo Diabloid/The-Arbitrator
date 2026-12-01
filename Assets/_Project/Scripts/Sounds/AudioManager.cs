@@ -29,6 +29,7 @@ public class AudioManager : MonoBehaviour
         if (Instance == null)
         {
             Instance = this;
+            transform.SetParent(null);
             DontDestroyOnLoad(gameObject);
             InitializeSfxPool();
         }
@@ -136,6 +137,8 @@ public class AudioManager : MonoBehaviour
             ? _availableSfxSources.Dequeue()
             : CreatePooledSource();
 
+        pitch = Mathf.Clamp(pitch, 0.1f, 3f);
+
         source.gameObject.SetActive(true);
         source.clip = clip;
         source.volume = volume;
@@ -143,8 +146,7 @@ public class AudioManager : MonoBehaviour
         source.outputAudioMixerGroup = sfxMixerGroup;
         source.Play();
 
-        float safePitch = Mathf.Max(0.01f, Mathf.Abs(pitch));
-        float duration = clip.length / safePitch;
+        float duration = clip.length / pitch;
         float now = Time.unscaledTime;
 
         _playingSfxSources.Add(new ActiveAudioEntry

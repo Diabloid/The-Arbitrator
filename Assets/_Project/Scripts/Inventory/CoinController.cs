@@ -60,8 +60,11 @@ public class CoinController : MonoBehaviour
     // Анімація спрайтів
     private IEnumerator AnimateSprite()
     {
+        if (_sr == null || animationSprites == null || animationSprites.Length == 0) yield break;
+
         int index = 0;
-        float waitTime = 1f / framesPerSecond;
+        float waitTime = framesPerSecond > 0f ? 1f / framesPerSecond : 0.1f;
+        WaitForSeconds frameWait = new WaitForSeconds(waitTime);
 
         while (true)
         {
@@ -69,7 +72,7 @@ public class CoinController : MonoBehaviour
 
             index = (index + 1) % animationSprites.Length;
 
-            yield return new WaitForSeconds(waitTime);
+            yield return frameWait;
         }
     }
 
