@@ -16,6 +16,8 @@ public class Notification : MonoBehaviour
     private bool _isShowing = false;
     private bool _isAutoFading = false;
     private string _originalTutorialText;
+    private Coroutine _fadeCoroutine;
+    private Coroutine _autoMessageCoroutine;
 
     private void Awake()
     {
@@ -26,15 +28,8 @@ public class Notification : MonoBehaviour
     {
         if (_tutorialText != null) _originalTutorialText = _tutorialText.text;
 
-        if (PlayerPrefs.GetInt("HasLearnedHeal", 0) == 1)
-        {
-            _hasLearnedToHeal = true;
-            if (_tutorialPanel != null) _tutorialPanel.alpha = 0f;
-        }
-        else
-        {
-            if (_tutorialPanel != null) _tutorialPanel.alpha = 0f;
-        }
+        _hasLearnedToHeal = PlayerPrefs.GetInt("HasLearnedHeal", 0) == 1;
+        if (_tutorialPanel != null) _tutorialPanel.alpha = 0f;
     }
 
     private void Update()
@@ -46,7 +41,7 @@ public class Notification : MonoBehaviour
             PlayerPrefs.SetInt("HasLearnedHeal", 1);
             PlayerPrefs.Save();
 
-            StartCoroutine(FadePanel(0f));
+            StartFade(0f);
         }
     }
 
@@ -55,7 +50,7 @@ public class Notification : MonoBehaviour
         if (!_hasLearnedToHeal && !_isShowing && _tutorialPanel != null)
         {
             _isShowing = true;
-            StartCoroutine(FadePanel(1f));
+            StartFade(1f);
         }
     }
 
@@ -64,8 +59,14 @@ public class Notification : MonoBehaviour
     {
         if (_tutorialPanel == null || _tutorialText == null) return;
 
-        StopAllCoroutines();
-        StartCoroutine(AutoMessageRoutine(newText, durationSeconds));
+        if (_autoMessageCoroutine != null) StopCoroutine(_autoMessageCoroutine);
+        if (_fadeCoroutine != null)
+        {
+            StopCoroutine(_fadeCoroutine);
+            _fadeCoroutine = null;
+        }
+
+        _autoMessageCoroutine = StartCoroutine(AutoMessageRoutine(newText, durationSeconds));
     }
 
     private IEnumerator AutoMessageRoutine(string text, float duration)
@@ -84,18 +85,28 @@ public class Notification : MonoBehaviour
         _tutorialText.text = _originalTutorialText;
         _isShowing = false;
         _isAutoFading = false;
+        _autoMessageCoroutine = null;
+    }
+
+    private void StartFade(float targetAlpha)
+    {
+        if (_fadeCoroutine != null) StopCoroutine(_fadeCoroutine);
+        _fadeCoroutine = StartCoroutine(FadePanel(targetAlpha));
     }
 
     private IEnumerator FadePanel(float targetAlpha)
     {
-        while (Mathf.Abs(_tutorialPanel.alpha - targetAlpha) > 0.05f)
+        if (_tutorialPanel == null) yield break;
+
+        while (Mathf.Abs(_tutorialPanel.alpha - targetAlpha) > 0.02f)
         {
-            _tutorialPanel.alpha = Mathf.Lerp(_tutorialPanel.alpha, targetAlpha, Time.deltaTime * _fadeSpeed);
+            _tutorialPanel.alpha = Mathf.Lerp(_tutorialPanel.alpha, targetAlpha, Time.unscaledDeltaTime * _fadeSpeed);
             yield return null;
         }
         _tutorialPanel.alpha = targetAlpha;
 
         if (targetAlpha == 0f && !_isAutoFading) _isShowing = false;
+        _fadeCoroutine = null;
     }
 
     [ContextMenu("Скинути навчання")]
