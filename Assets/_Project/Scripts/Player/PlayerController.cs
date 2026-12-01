@@ -58,6 +58,7 @@ public class PlayerController : MonoBehaviour
     private int _hazardsLayerMask;
     private PlayerAudio _playerAudio;
     private EntityHealth _entityHealth;
+    private PlayerMovementVFX _movementVFX;
     private Collider2D _mainCollider;
     private readonly Collider2D[] _autoTurnBuffer = new Collider2D[16];
     public bool CanControl => !_isHurting && !_isDead && !isLunging && !_isHealing && canMove; // Чи можемо ми зараз керувати персонажем?
@@ -75,6 +76,8 @@ public class PlayerController : MonoBehaviour
         _hazardsLayerMask = LayerMask.GetMask(GameConstants.Layers.Hazards);
         _playerAudio = GetComponent<PlayerAudio>();
         _entityHealth = GetComponent<EntityHealth>();
+        _movementVFX = GetComponent<PlayerMovementVFX>();
+        if (_movementVFX == null) _movementVFX = gameObject.AddComponent<PlayerMovementVFX>();
         _mainCollider = GetComponent<Collider2D>();
 
         if (playerCollider != null)
@@ -190,11 +193,17 @@ public class PlayerController : MonoBehaviour
     void FixedUpdate()
     {
         // 1. Сенсор землі
+        bool wasGrounded = isGrounded;
         bool circleGround = Physics2D.OverlapCircle(groundCheck.position, 0.2f, groundLayer);
 
         RaycastHit2D hit = Physics2D.Raycast(groundCheck.position, Vector2.down, 0.4f, groundLayer);
 
         isGrounded = circleGround || hit;
+
+        if (!wasGrounded && isGrounded && rb != null && rb.linearVelocity.y <= -3.0f && !_isDead && !isAttacking)
+        {
+            if (_movementVFX != null) _movementVFX.EmitLandDust();
+        }
         Vector2 currentSlopeNormal = hit ? hit.normal : Vector2.up;
         float currentSlopeAngle = Vector2.Angle(currentSlopeNormal, Vector2.up);
         bool isHazardUnderFeet = Physics2D.OverlapCircle(groundCheck.position, 0.3f, _hazardsLayerMask);
@@ -361,6 +370,7 @@ public class PlayerController : MonoBehaviour
         }
 
         float direction = isFacingRight ? 1f : -1f;
+        if (_movementVFX != null) _movementVFX.EmitRollDust(direction);
 
         rb.linearVelocity = new Vector2(direction * rollSpeed, rb.linearVelocity.y);
 

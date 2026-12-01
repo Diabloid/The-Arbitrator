@@ -32,6 +32,7 @@ public class PlayerCombat : MonoBehaviour
 
     private PlayerController player;
     private Rigidbody2D _playerRb;
+    private PlayerMovementVFX _movementVFX;
     private SpriteRenderer _spriteRenderer;
     private Light2D _playerBackLight;
     private Color _defaultLightColor = Color.white;
@@ -45,6 +46,8 @@ public class PlayerCombat : MonoBehaviour
     {
         player = GetComponent<PlayerController>();
         _playerRb = GetComponent<Rigidbody2D>();
+        _movementVFX = GetComponent<PlayerMovementVFX>();
+        if (_movementVFX == null) _movementVFX = gameObject.AddComponent<PlayerMovementVFX>();
         _spriteRenderer = GetComponent<SpriteRenderer>();
         _playerBackLight = GetComponentInChildren<Light2D>();
 
@@ -203,6 +206,7 @@ public class PlayerCombat : MonoBehaviour
         }
 
         Debug.Log("BOOM! Приземлення!");
+        if (_movementVFX != null) _movementVFX.EmitPlungeImpactBurst();
         DealDamage(stats.airAttackDamage, new Vector2(stats.plungeRadius * 2.5f, 1f), true);
 
         yield return new WaitForSeconds(stats.impactRecoveryTime);
