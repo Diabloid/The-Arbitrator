@@ -39,7 +39,8 @@ public class GroundExplosionEffect : MonoBehaviour
             damageVisual.SetActive(true);
         }
 
-        // 3. НАНЕСЕННЯ УРОНУ
+        // 3. НАНЕСЕННЯ УРОНУ ТА ВІДГУК КАМЕРИ
+        CinemachineShake.Instance?.ShakeCamera(3.5f, 0.2f);
         ApplyDamageInArea();
 
         // 5. ОЧИЩЕННЯ

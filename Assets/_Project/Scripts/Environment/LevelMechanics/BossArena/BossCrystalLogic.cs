@@ -36,6 +36,7 @@ public class BossCrystalLogic : MonoBehaviour
         _isDead = true;
 
         if (shatterVFXPrefab != null) Instantiate(shatterVFXPrefab, transform.position, Quaternion.identity);
+        CinemachineShake.Instance?.ShakeCamera(4.0f, 0.22f);
 
         Light2D light = GetComponentInChildren<Light2D>();
         if (light != null) light.enabled = false;

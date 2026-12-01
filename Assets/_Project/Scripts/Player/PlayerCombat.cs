@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.Rendering.Universal;
 
 public class PlayerCombat : MonoBehaviour
 {
@@ -31,6 +32,12 @@ public class PlayerCombat : MonoBehaviour
 
     private PlayerController player;
     private Rigidbody2D _playerRb;
+    private SpriteRenderer _spriteRenderer;
+    private Light2D _playerBackLight;
+    private Color _defaultLightColor = Color.white;
+    private float _defaultLightIntensity = 3f;
+    private bool _isAirAttackOnCooldown = false;
+    private Coroutine _plungeReadyCueCoroutine;
     private readonly Collider2D[] _hitEnemiesBuffer = new Collider2D[32];
     private readonly List<Collider2D> _validEnemies = new List<Collider2D>(32);
 
@@ -38,6 +45,14 @@ public class PlayerCombat : MonoBehaviour
     {
         player = GetComponent<PlayerController>();
         _playerRb = GetComponent<Rigidbody2D>();
+        _spriteRenderer = GetComponent<SpriteRenderer>();
+        _playerBackLight = GetComponentInChildren<Light2D>();
+
+        if (_playerBackLight != null)
+        {
+            _defaultLightColor = _playerBackLight.color;
+            _defaultLightIntensity = _playerBackLight.intensity;
+        }
 
         if (stats == null)
         {
@@ -46,9 +61,26 @@ public class PlayerCombat : MonoBehaviour
         }
     }
 
+    void OnDisable()
+    {
+        if (_plungeReadyCueCoroutine != null)
+        {
+            StopCoroutine(_plungeReadyCueCoroutine);
+            _plungeReadyCueCoroutine = null;
+            RestorePlungeVisualCue(true);
+        }
+    }
+
     void Update()
     {
-        if (!player.CanControl || player.IsRolling) return;
+        if (_isAirAttackOnCooldown && Time.time >= lastAirAttackTime + stats.airAttackCooldown)
+        {
+            _isAirAttackOnCooldown = false;
+            if (_plungeReadyCueCoroutine != null) StopCoroutine(_plungeReadyCueCoroutine);
+            _plungeReadyCueCoroutine = StartCoroutine(PlungeReadyVisualCue());
+        }
+
+        if (player == null || !player.CanControl || player.IsRolling) return;
 
         // Таймер скидання комбо
         if (Time.time - lastAttackTime > comboResetTime)
@@ -154,6 +186,7 @@ public class PlayerCombat : MonoBehaviour
         }
 
         isPlunging = true;
+        _isAirAttackOnCooldown = true;
         lastAirAttackTime = Time.time;
         comboCount = 0;
     }
@@ -275,7 +308,70 @@ public class PlayerCombat : MonoBehaviour
             }
         }
 
+        if (isPlunge)
+        {
+            CinemachineShake.Instance?.ShakeCamera(2.5f, 0.14f);
+        }
+
         _validEnemies.Clear();
+    }
+
+    // Беззвучний візуальний сигнал готовності Plunge Attack (м'який крижаний спалах світла й спрайта)
+    private IEnumerator PlungeReadyVisualCue()
+    {
+        const float cueDuration = 0.22f;
+        Color glintColor = new Color(0.55f, 0.92f, 1f, 1f);
+        float peakIntensity = _defaultLightIntensity + 2.5f;
+
+        bool canTintSprite = _spriteRenderer != null && _spriteRenderer.color.r > 0.9f && _spriteRenderer.color.g > 0.9f;
+        float elapsed = 0f;
+
+        while (elapsed < cueDuration)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / cueDuration);
+            float pulse = Mathf.Sin(t * Mathf.PI);
+
+            if (_playerBackLight != null)
+            {
+                _playerBackLight.color = Color.Lerp(_defaultLightColor, glintColor, pulse);
+                _playerBackLight.intensity = Mathf.Lerp(_defaultLightIntensity, peakIntensity, pulse);
+            }
+
+            if (canTintSprite && _spriteRenderer != null)
+            {
+                if (_spriteRenderer.color.r > 0.9f && _spriteRenderer.color.g < 0.2f)
+                {
+                    canTintSprite = false;
+                }
+                else
+                {
+                    _spriteRenderer.color = Color.Lerp(Color.white, glintColor, pulse);
+                }
+            }
+
+            yield return null;
+        }
+
+        RestorePlungeVisualCue(canTintSprite);
+        _plungeReadyCueCoroutine = null;
+    }
+
+    private void RestorePlungeVisualCue(bool restoreSprite)
+    {
+        if (_playerBackLight != null)
+        {
+            _playerBackLight.color = _defaultLightColor;
+            _playerBackLight.intensity = _defaultLightIntensity;
+        }
+
+        if (restoreSprite && _spriteRenderer != null)
+        {
+            if (!(_spriteRenderer.color.r > 0.9f && _spriteRenderer.color.g < 0.2f))
+            {
+                _spriteRenderer.color = Color.white;
+            }
+        }
     }
 
     public void AnimationEvent_EndAttack()

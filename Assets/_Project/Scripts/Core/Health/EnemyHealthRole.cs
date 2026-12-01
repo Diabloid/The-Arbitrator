@@ -12,6 +12,7 @@ public class EnemyHealthRole : IHealthRole
     private Collider2D _collider;
     private Rigidbody2D _rb;
     private EnemyLoot _loot;
+    private HitPunchScale _punchScale;
     private Transform _cachedPlayerTransform;
 
     public void Initialize(EntityHealth owner)
@@ -24,6 +25,11 @@ public class EnemyHealthRole : IHealthRole
         _collider = owner.GetComponent<Collider2D>();
         _rb = owner.GetComponent<Rigidbody2D>();
         _loot = owner.GetComponent<EnemyLoot>();
+        _punchScale = owner.GetComponent<HitPunchScale>();
+        if (_punchScale == null)
+        {
+            _punchScale = owner.gameObject.AddComponent<HitPunchScale>();
+        }
 
         GameObject playerObj = GameObject.FindGameObjectWithTag(GameConstants.Tags.Player);
         if (playerObj != null)
@@ -75,7 +81,14 @@ public class EnemyHealthRole : IHealthRole
 
     public void OnDamageApplied(int damage, bool isCritical)
     {
-        if (_owner.currentHealth <= 0 || _owner.anim == null) return;
+        if (_owner.currentHealth <= 0) return;
+
+        if (_punchScale != null)
+        {
+            _punchScale.TriggerPunch(1.08f, 0.92f, 0.08f);
+        }
+
+        if (_owner.anim == null) return;
 
         // Гіперброня для танка
         bool useHyperArmor = _combat != null && _combat.hasSuperArmor && _combat.isAttacking;

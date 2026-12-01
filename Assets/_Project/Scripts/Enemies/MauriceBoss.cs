@@ -342,6 +342,7 @@ public class MauriceBoss : MonoBehaviour
 
         if (_health.anim != null) _health.anim.SetTrigger(GameConstants.AnimParams.CastSummon);
         if (knockbackVFXPrefab != null) Instantiate(knockbackVFXPrefab, transform.position, Quaternion.identity);
+        CinemachineShake.Instance?.ShakeCamera(3.0f, 0.18f);
 
         Collider2D[] hits = Physics2D.OverlapCircleAll(transform.position, knockbackRadius);
         foreach (var hit in hits)
@@ -593,6 +594,7 @@ public class MauriceBoss : MonoBehaviour
             GameObject vfx = Instantiate(knockbackVFXPrefab, transform.position, Quaternion.identity);
             vfx.transform.localScale = new Vector3(2f, 2f, 1f);
         }
+        CinemachineShake.Instance?.ShakeCamera(5.5f, 0.28f);
 
         Collider2D[] hits = Physics2D.OverlapCircleAll(transform.position, phase5KnockbackRadius);
         foreach (var hit in hits)
