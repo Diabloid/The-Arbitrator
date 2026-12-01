@@ -10,6 +10,7 @@ public class MauricePhaseStunned : IBossPhaseState
         _stunTimer = boss.StunDuration;
         boss.KillAllSkeletons();
         boss.StartFallToGround();
+        BossArenaTrigger.Instance?.FocusBossStunned();
     }
 
     public void UpdateState(MauriceBoss boss)
@@ -22,7 +23,10 @@ public class MauricePhaseStunned : IBossPhaseState
         }
     }
 
-    public void ExitState(MauriceBoss boss) { }
+    public void ExitState(MauriceBoss boss)
+    {
+        BossArenaTrigger.Instance?.ResetBossCameraZoom();
+    }
 
     public void OnBossHit(MauriceBoss boss, int damage, bool isCritical)
     {

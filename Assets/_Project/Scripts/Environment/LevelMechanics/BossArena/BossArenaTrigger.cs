@@ -29,6 +29,8 @@ public class BossArenaTrigger : MonoBehaviour
     [Header("Камера та Бос")]
     [SerializeField] private CinemachineCamera bossCamera;
     [SerializeField] private GameObject bossObject;
+    [SerializeField] private float stunnedZoomDelta = -0.6f;
+    [SerializeField] private float zoomLerpSpeed = 3.0f;
 
     [Header("UI (Інтерфейс)")]
     [SerializeField] private CanvasGroup playerHUDGroup;
@@ -56,6 +58,8 @@ public class BossArenaTrigger : MonoBehaviour
     // Пам'ять для оригінального світла
     private float[] _windowStartIntensities;
     private Color[] _chandelierStartColors;
+    private float _defaultBossOrthoSize = 12f;
+    private Coroutine _cameraZoomCoroutine;
 
     private void Awake()
     {
@@ -75,7 +79,11 @@ public class BossArenaTrigger : MonoBehaviour
         if (leftWallCollider) leftWallCollider.GetComponent<Collider2D>().enabled = false;
         if (rightWallCollider) rightWallCollider.GetComponent<Collider2D>().enabled = false;
 
-        if (bossCamera) bossCamera.Priority = 0;
+        if (bossCamera)
+        {
+            bossCamera.Priority = 0;
+            _defaultBossOrthoSize = bossCamera.Lens.OrthographicSize;
+        }
         if (bossObject) bossObject.SetActive(false);
         if (bossTeleportVFX) bossTeleportVFX.SetActive(false);
 
@@ -299,6 +307,50 @@ public class BossArenaTrigger : MonoBehaviour
         }
 
         if (bossCamera) bossCamera.Priority = 0;
+    }
+
+    // Плавний зум камери боса під час оглушення (вікно для ударів)
+    public void FocusBossStunned()
+    {
+        SetBossCameraZoom(_defaultBossOrthoSize + stunnedZoomDelta);
+    }
+
+    // Повернення стандартного огляду арени
+    public void ResetBossCameraZoom()
+    {
+        SetBossCameraZoom(_defaultBossOrthoSize);
+    }
+
+    private void SetBossCameraZoom(float targetOrthoSize)
+    {
+        if (bossCamera == null) return;
+
+        float clampedSize = Mathf.Max(2f, targetOrthoSize);
+        if (_cameraZoomCoroutine != null)
+        {
+            StopCoroutine(_cameraZoomCoroutine);
+        }
+        _cameraZoomCoroutine = StartCoroutine(BossCameraZoomRoutine(clampedSize));
+    }
+
+    private IEnumerator BossCameraZoomRoutine(float targetOrthoSize)
+    {
+        while (bossCamera != null && Mathf.Abs(bossCamera.Lens.OrthographicSize - targetOrthoSize) > 0.01f)
+        {
+            var lens = bossCamera.Lens;
+            lens.OrthographicSize = Mathf.Lerp(lens.OrthographicSize, targetOrthoSize, Time.deltaTime * zoomLerpSpeed);
+            bossCamera.Lens = lens;
+            yield return null;
+        }
+
+        if (bossCamera != null)
+        {
+            var lens = bossCamera.Lens;
+            lens.OrthographicSize = targetOrthoSize;
+            bossCamera.Lens = lens;
+        }
+
+        _cameraZoomCoroutine = null;
     }
 
     // Універсальна корутина для плавного зникнення/появи HUD
