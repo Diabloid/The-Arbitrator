@@ -60,7 +60,7 @@ public class CreditsController : MonoBehaviour
             yield return StartCoroutine(FadeScreen(1f, 1f));
         }
 
-        LoadingScreenManager.Instance.LoadScene(hubSceneName);
+        LoadingScreenManager.LoadSceneOrFallback(hubSceneName);
     }
 
     // Допоміжна корутина для плавного екрану

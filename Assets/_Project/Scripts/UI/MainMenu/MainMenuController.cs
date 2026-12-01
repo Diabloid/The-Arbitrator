@@ -78,7 +78,7 @@ public class MainMenuController : MonoBehaviour
         }
         else
         {
-            LoadingScreenManager.Instance.LoadScene(SceneManager.GetActiveScene().buildIndex + 1);
+            LoadingScreenManager.LoadSceneOrFallback(SceneManager.GetActiveScene().buildIndex + 1);
         }
     }
 
@@ -122,6 +122,7 @@ public class MainMenuController : MonoBehaviour
     // Допоміжний метод для миттєвого налаштування панелі
     private void SetupPanelInstant(CanvasGroup cg, bool isVisible)
     {
+        if (cg == null) return;
         cg.alpha = isVisible ? 1f : 0f;
         cg.blocksRaycasts = isVisible;
     }

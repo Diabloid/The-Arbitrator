@@ -24,5 +24,8 @@ public class MauricePhaseStunned : IBossPhaseState
 
     public void ExitState(MauriceBoss boss) { }
 
-    public void OnBossHit(MauriceBoss boss, int damage, bool isCritical) { }
+    public void OnBossHit(MauriceBoss boss, int damage, bool isCritical)
+    {
+        boss.TryTriggerDefeat();
+    }
 }

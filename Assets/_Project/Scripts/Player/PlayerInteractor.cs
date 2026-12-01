@@ -42,6 +42,8 @@ public class PlayerInteractor : MonoBehaviour
 
     private void ScanForInteractables()
     {
+        if (interactionPoint == null) return;
+
         ContactFilter2D interactionFilter = new ContactFilter2D
         {
             useLayerMask = true,
@@ -83,7 +85,7 @@ public class PlayerInteractor : MonoBehaviour
 
         if (isDialogueActive || isBoardActive)
         {
-            if (_currentPromptObj.activeSelf)
+            if (_currentPromptObj != null && _currentPromptObj.activeSelf)
             {
                 _currentPromptObj.SetActive(false);
             }
@@ -98,23 +100,26 @@ public class PlayerInteractor : MonoBehaviour
         {
             _currentTarget = bestTarget;
 
-            if (_currentTarget != null)
+            if (_currentPromptObj != null)
             {
-                _currentPromptObj.SetActive(true);
-
-                if (_promptText != null)
+                if (_currentTarget != null)
                 {
-                    _promptText.text = $"[E] {_currentTarget.InteractionPrompt}";
-                }
+                    _currentPromptObj.SetActive(true);
 
-                _currentPromptObj.transform.position = bestCollider.transform.position + Vector3.up * _currentTarget.PromptHeight;
-            }
-            else
-            {
-                _currentPromptObj.SetActive(false);
+                    if (_promptText != null)
+                    {
+                        _promptText.text = $"[E] {_currentTarget.InteractionPrompt}";
+                    }
+
+                    _currentPromptObj.transform.position = bestCollider.transform.position + Vector3.up * _currentTarget.PromptHeight;
+                }
+                else
+                {
+                    _currentPromptObj.SetActive(false);
+                }
             }
         }
-        else if (_currentTarget != null && bestCollider != null)
+        else if (_currentTarget != null && bestCollider != null && _currentPromptObj != null)
         {
             _currentPromptObj.transform.position = bestCollider.transform.position + Vector3.up * _currentTarget.PromptHeight;
         }

@@ -23,19 +23,6 @@ public class MauricePhaseLastBreath : IBossPhaseState
 
     public void OnBossHit(MauriceBoss boss, int damage, bool isCritical)
     {
-        EntityHealth health = boss.Health;
-        if (health == null) return;
-
-        float hpPercent = (float)health.currentHealth / health.stats.maxHealth;
-
-        // ТРЮК З 1%
-        if (hpPercent <= 0.02f || health.currentHealth <= 1)
-        {
-            int onePercent = Mathf.Max(1, Mathf.RoundToInt(health.stats.maxHealth * 0.01f));
-            health.SetHealth(onePercent);
-            health.isInvincible = true;
-
-            boss.ChangePhase(MauriceBoss.BossPhase.Defeated);
-        }
+        boss.TryTriggerDefeat();
     }
 }

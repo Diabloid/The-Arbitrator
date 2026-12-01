@@ -17,15 +17,21 @@ public class LoadingScreenManager : MonoBehaviour
     [SerializeField] private float fadeDuration = 0.5f;
     [SerializeField] private float minLoadTime = 1.0f;
 
+    private bool _isLoading = false;
+
     private void Awake()
     {
         if (Instance == null)
         {
             Instance = this;
+            transform.SetParent(null);
             DontDestroyOnLoad(gameObject);
 
-            canvasGroup.alpha = 0f;
-            canvasGroup.blocksRaycasts = false;
+            if (canvasGroup != null)
+            {
+                canvasGroup.alpha = 0f;
+                canvasGroup.blocksRaycasts = false;
+            }
         }
         else
         {
@@ -33,9 +39,42 @@ public class LoadingScreenManager : MonoBehaviour
         }
     }
 
+    // Виклик за НАЗВОЮ сцени з фолбеком на стандартний SceneManager
+    public static void LoadSceneOrFallback(string sceneName)
+    {
+        if (Instance != null)
+        {
+            Instance.LoadScene(sceneName);
+        }
+        else
+        {
+            SceneManager.LoadScene(sceneName);
+        }
+    }
+
+    // Виклик за ІНДЕКСОМ сцени з фолбеком на стандартний SceneManager
+    public static void LoadSceneOrFallback(int sceneBuildIndex)
+    {
+        if (Instance != null)
+        {
+            Instance.LoadScene(sceneBuildIndex);
+        }
+        else
+        {
+            SceneManager.LoadScene(sceneBuildIndex);
+        }
+    }
+
     // Виклик за НАЗВОЮ сцени
     public void LoadScene(string sceneName)
     {
+        if (_isLoading)
+        {
+            Debug.LogWarning($"[LoadingScreenManager] Завантаження вже триває, ігноруємо повторний виклик для '{sceneName}'.");
+            return;
+        }
+
+        _isLoading = true;
         Time.timeScale = 1f;
         StartCoroutine(LoadSceneRoutine(sceneName, -1));
     }
@@ -43,6 +82,13 @@ public class LoadingScreenManager : MonoBehaviour
     // Виклик за ІНДЕКСОМ сцени
     public void LoadScene(int sceneBuildIndex)
     {
+        if (_isLoading)
+        {
+            Debug.LogWarning($"[LoadingScreenManager] Завантаження вже триває, ігноруємо повторний виклик для індексу {sceneBuildIndex}.");
+            return;
+        }
+
+        _isLoading = true;
         Time.timeScale = 1f;
         StartCoroutine(LoadSceneRoutine("", sceneBuildIndex));
     }
@@ -54,28 +100,37 @@ public class LoadingScreenManager : MonoBehaviour
         if (progressText != null) progressText.text = "0%";
 
         // 1. Плавно показуємо чорний екран загрузки
-        canvasGroup.blocksRaycasts = true;
-        float timer = 0f;
-        while (timer < fadeDuration)
+        if (canvasGroup != null)
         {
-            timer += Time.unscaledDeltaTime;
-            canvasGroup.alpha = Mathf.Lerp(0f, 1f, timer / fadeDuration);
-            yield return null;
+            canvasGroup.blocksRaycasts = true;
+            float timer = 0f;
+            while (timer < fadeDuration)
+            {
+                timer += Time.unscaledDeltaTime;
+                canvasGroup.alpha = Mathf.Lerp(0f, 1f, timer / fadeDuration);
+                yield return null;
+            }
+            canvasGroup.alpha = 1f;
         }
-        canvasGroup.alpha = 1f;
 
         if (progressBar != null) progressBar.value = 0f;
         if (progressText != null) progressText.text = "0%";
 
         // 2. Асинхронне завантаження (визначаємо, що саме передали)
-        AsyncOperation operation;
-        if (!string.IsNullOrEmpty(sceneName))
+        AsyncOperation operation = !string.IsNullOrEmpty(sceneName)
+            ? SceneManager.LoadSceneAsync(sceneName)
+            : SceneManager.LoadSceneAsync(sceneIndex);
+
+        if (operation == null)
         {
-            operation = SceneManager.LoadSceneAsync(sceneName);
-        }
-        else
-        {
-            operation = SceneManager.LoadSceneAsync(sceneIndex);
+            Debug.LogError($"[LoadingScreenManager] Не вдалося запустити завантаження сцени (name='{sceneName}', index={sceneIndex}). Перевір Build Profiles!");
+            if (canvasGroup != null)
+            {
+                canvasGroup.alpha = 0f;
+                canvasGroup.blocksRaycasts = false;
+            }
+            _isLoading = false;
+            yield break;
         }
 
         operation.allowSceneActivation = false;
@@ -106,14 +161,19 @@ public class LoadingScreenManager : MonoBehaviour
         }
 
         // 4. Ховаємо екран
-        timer = 0f;
-        while (timer < fadeDuration)
+        if (canvasGroup != null)
         {
-            timer += Time.unscaledDeltaTime;
-            canvasGroup.alpha = Mathf.Lerp(1f, 0f, timer / fadeDuration);
-            yield return null;
+            float timer = 0f;
+            while (timer < fadeDuration)
+            {
+                timer += Time.unscaledDeltaTime;
+                canvasGroup.alpha = Mathf.Lerp(1f, 0f, timer / fadeDuration);
+                yield return null;
+            }
+            canvasGroup.alpha = 0f;
+            canvasGroup.blocksRaycasts = false;
         }
-        canvasGroup.alpha = 0f;
-        canvasGroup.blocksRaycasts = false;
+
+        _isLoading = false;
     }
 }

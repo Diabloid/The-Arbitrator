@@ -12,6 +12,7 @@ public abstract class HealthBase : MonoBehaviour, IDamageable
 
     [Header("Налаштування")]
     public int currentHealth { get; protected set; } // Read-only зовні
+    public int MaxHealth => stats != null ? stats.maxHealth : 100;
 
     [Header("Спец. налаштування")]
     public bool isInvincible = false;
@@ -38,7 +39,7 @@ public abstract class HealthBase : MonoBehaviour, IDamageable
 
     protected virtual void Start()
     {
-        int maxHealth = stats != null ? stats.maxHealth : 100;
+        int maxHealth = MaxHealth;
         if (currentHealth == 0)
         {
             currentHealth = maxHealth;
@@ -56,13 +57,13 @@ public abstract class HealthBase : MonoBehaviour, IDamageable
 
     public void TakeDamage(int damage, bool isCritical = false)
     {
-        if (isInvincible) return;
+        if (currentHealth <= 0 || isInvincible) return;
         if (!CanAcceptDamage()) return;
 
         currentHealth -= damage;
 
         // 1. Сповіщаємо систему
-        int maxHealth = stats != null ? stats.maxHealth : 100;
+        int maxHealth = MaxHealth;
         OnHealthChanged?.Invoke(currentHealth, maxHealth);
         OnHit?.Invoke(damage, isCritical);
 
@@ -125,23 +126,18 @@ public abstract class HealthBase : MonoBehaviour, IDamageable
     public void LoadSavedHealth(int savedHealth)
     {
         currentHealth = savedHealth;
-        int maxHp = stats != null ? stats.maxHealth : 100;
+        int maxHp = MaxHealth;
         OnHealthChanged?.Invoke(currentHealth, maxHp);
     }
 
     public void Heal(int amount)
     {
-        if (currentHealth >= stats.maxHealth) return;
+        int maxHealth = MaxHealth;
+        if (currentHealth <= 0 || currentHealth >= maxHealth) return;
 
-        currentHealth += amount;
-
-        if (currentHealth > stats.maxHealth)
-        {
-            currentHealth = stats.maxHealth;
-        }
+        currentHealth = Mathf.Min(currentHealth + amount, maxHealth);
 
         // Оновлюємо UI
-        int maxHealth = stats != null ? stats.maxHealth : 100;
         OnHealthChanged?.Invoke(currentHealth, maxHealth);
 
         Debug.Log($"{name} вилікувався на {amount}. HP: {currentHealth}/{maxHealth}");
@@ -150,11 +146,14 @@ public abstract class HealthBase : MonoBehaviour, IDamageable
     // Метод для примусового встановлення здоров'я
     public void SetHealth(int amount)
     {
-        currentHealth = Mathf.Clamp(amount, 0, stats.maxHealth);
+        int maxHealth = MaxHealth;
+        currentHealth = Mathf.Clamp(amount, 0, maxHealth);
+        OnHealthChanged?.Invoke(currentHealth, maxHealth);
     }
 
     private IEnumerator FlashColor()
     {
+        if (spriteRenderer == null) yield break;
         spriteRenderer.color = hitColor;
         yield return new WaitForSeconds(0.1f);
         if (spriteRenderer != null)

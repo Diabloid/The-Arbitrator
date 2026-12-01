@@ -67,7 +67,7 @@ public class PlayerCombat : MonoBehaviour
         {
             if (Input.GetMouseButtonDown(0))
             {
-                if (EventSystem.current.IsPointerOverGameObject())
+                if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
                 {
                     return;
                 }

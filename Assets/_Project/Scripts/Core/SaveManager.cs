@@ -134,53 +134,55 @@ public class SaveManager : MonoBehaviour
     // 2. Основний метод завантаження
     public void LoadGame()
     {
-        PlayerData data = null;
-        bool loaded = false;
-
-        // Спроба 1: читання основного файлу save.json
-        if (File.Exists(SaveFilePath))
-        {
-            try
-            {
-                string json = File.ReadAllText(SaveFilePath);
-                data = JsonUtility.FromJson<PlayerData>(json);
-                if (data != null)
-                {
-                    loaded = true;
-                }
-            }
-            catch (System.Exception ex)
-            {
-                Debug.LogWarning($"[SaveManager] Основний сейв пошкоджено або недоступний: {ex.Message}. Спроба завантажити резервну копію...");
-            }
-        }
-
-        // Спроба 2: читання резервної копії save.json.bak
-        if (!loaded && File.Exists(BackupFilePath))
-        {
-            try
-            {
-                string json = File.ReadAllText(BackupFilePath);
-                data = JsonUtility.FromJson<PlayerData>(json);
-                if (data != null)
-                {
-                    loaded = true;
-                    Debug.Log("[SaveManager] Успішно відновлено гру з резервного файлу (.bak)!");
-                }
-            }
-            catch (System.Exception ex)
-            {
-                Debug.LogError($"[SaveManager] Резервна копія також пошкоджена або недоступна: {ex.Message}");
-            }
-        }
-
-        if (loaded && data != null)
+        if (TryReadSaveData(out PlayerData data))
         {
             ApplyLoadedData(data);
         }
         else
         {
             Debug.Log("[SaveManager] Файли збереження не знайдені або пошкоджені. Буде розпочато нову гру.");
+        }
+    }
+
+    private bool TryReadSaveData(out PlayerData data)
+    {
+        if (TryDeserializeSaveFile(SaveFilePath, "основного файлу", out data))
+        {
+            return true;
+        }
+
+        if (File.Exists(BackupFilePath))
+        {
+            Debug.LogWarning("[SaveManager] Основний сейв пошкоджено або відсутній. Спроба завантажити резервну копію (.bak)...");
+            if (TryDeserializeSaveFile(BackupFilePath, "резервної копії (.bak)", out data))
+            {
+                Debug.Log("[SaveManager] Успішно відновлено гру з резервного файлу (.bak)!");
+                return true;
+            }
+        }
+
+        data = null;
+        return false;
+    }
+
+    private bool TryDeserializeSaveFile(string path, string sourceLabel, out PlayerData data)
+    {
+        data = null;
+        if (!File.Exists(path)) return false;
+
+        try
+        {
+            string json = File.ReadAllText(path);
+            if (string.IsNullOrWhiteSpace(json)) return false;
+
+            data = JsonUtility.FromJson<PlayerData>(json);
+            return data != null;
+        }
+        catch (System.Exception ex)
+        {
+            Debug.LogWarning($"[SaveManager] Помилка читання {sourceLabel}: {ex.Message}");
+            data = null;
+            return false;
         }
     }
 
@@ -193,7 +195,7 @@ public class SaveManager : MonoBehaviour
         {
             playerStats.currentCurrency = data.currency;
             playerStats.currentHealGems = data.healGems;
-            playerStats.RuntimeBaseDamage = data.baseDamage;
+            playerStats.RuntimeBaseDamage = data.baseDamage > 0 ? data.baseDamage : playerStats.baseDamage;
             playerStats.lawPoints = data.lawPoints;
             playerStats.chaosPoints = data.chaosPoints;
         }
@@ -248,23 +250,19 @@ public class SaveManager : MonoBehaviour
 
         try
         {
-            string fileToRead = File.Exists(SaveFilePath) ? SaveFilePath : (File.Exists(BackupFilePath) ? BackupFilePath : null);
-            if (fileToRead != null)
+            if (TryReadSaveData(out PlayerData data))
             {
-                string json = File.ReadAllText(fileToRead);
-                PlayerData data = JsonUtility.FromJson<PlayerData>(json);
-
-                if (data != null && !string.IsNullOrEmpty(data.currentScene))
+                if (!string.IsNullOrEmpty(data.currentScene))
                 {
                     targetScene = data.currentScene;
                 }
 
-                LoadGame();
+                ApplyLoadedData(data);
                 Debug.Log($"[SaveManager] Завантажуємо збережену гру. Сцена: {targetScene}");
             }
             else
             {
-                Debug.Log("[SaveManager] Збережень немає. Починаємо нову гру!");
+                Debug.Log("[SaveManager] Збережень немає або вони пошкоджені. Починаємо нову гру!");
             }
         }
         catch (System.Exception ex)
@@ -350,12 +348,12 @@ public class SaveManager : MonoBehaviour
             Debug.LogError($"[SaveManager] Помилка видалення файлів збереження: {ex.Message}");
         }
 
+        _shouldLoadPosition = false;
+        _loadedHealth = -1;
+
         if (playerStats != null)
         {
-            playerStats.currentCurrency = 0;
-            playerStats.currentHealGems = 0;
-            playerStats.lawPoints = 0;
-            playerStats.chaosPoints = 0;
+            playerStats.ResetRuntimeState();
         }
 
         if (SessionDeadEnemies != null)

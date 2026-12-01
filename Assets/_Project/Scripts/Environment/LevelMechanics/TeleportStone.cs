@@ -88,7 +88,7 @@ public class TeleportStone : MonoBehaviour, IInteractable
         PlayerPrefs.SetInt("IsTeleportingToHub", 1);
         PlayerPrefs.Save();
 
-        LoadingScreenManager.Instance.LoadScene(destinationScene);
+        LoadingScreenManager.LoadSceneOrFallback(destinationScene);
     }
 
     // ПРИЙОМ

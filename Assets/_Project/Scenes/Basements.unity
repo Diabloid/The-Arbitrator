@@ -64391,6 +64391,8 @@ GameObject:
   m_Component:
   - component: {fileID: 838663659}
   - component: {fileID: 838663658}
+  - component: {fileID: 838663660}
+  - component: {fileID: 838663661}
   m_Layer: 0
   m_Name: CM_BossCamera
   m_TagString: Untagged
@@ -64456,6 +64458,35 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &838663660
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 838663657}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 68bb026fafb42b14791938953eaace77, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineBasicMultiChannelPerlin
+  NoiseProfile: {fileID: 11400000, guid: 69ce8388f6785dd4c8c39915efece2f4, type: 2}
+  PivotOffset: {x: 0, y: 0, z: 0}
+  AmplitudeGain: 0
+  FrequencyGain: 1
+  m_NoiseOffsets: {x: 731.4501, y: -82.50107, z: -154.63602}
+--- !u!114 &838663661
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 838663657}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f31b289002e338d4cb1ae056d343a253, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TheArbitrator.Runtime::CinemachineShake
 --- !u!1001 &841021384
 PrefabInstance:
   m_ObjectHideFlags: 0

@@ -134,8 +134,9 @@ public class PauseMenuController : MonoBehaviour
     public void ConfirmExitToMainMenu()
     {
         Debug.Log("Вихід у меню. Незбережений прогрес втрачено.");
+        IsPaused = false;
         Time.timeScale = 1f;
-        LoadingScreenManager.Instance.LoadScene(0);
+        LoadingScreenManager.LoadSceneOrFallback(0);
     }
 
     private IEnumerator TransitionPanels(CanvasGroup panelOut, CanvasGroup panelIn)

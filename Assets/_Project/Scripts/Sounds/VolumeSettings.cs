@@ -12,32 +12,36 @@ public class VolumeSettings : MonoBehaviour
 
     private void Start()
     {
-        _masterSlider.value = PlayerPrefs.GetFloat("MasterVol", 1f);
-        _musicSlider.value = PlayerPrefs.GetFloat("MusicVol", 1f);
-        _sfxSlider.value = PlayerPrefs.GetFloat("SFXVol", 1f);
+        if (_masterSlider != null) _masterSlider.value = PlayerPrefs.GetFloat("MasterVol", 1f);
+        if (_musicSlider != null) _musicSlider.value = PlayerPrefs.GetFloat("MusicVol", 1f);
+        if (_sfxSlider != null) _sfxSlider.value = PlayerPrefs.GetFloat("SFXVol", 1f);
 
         SetMasterVolume();
         SetMusicVolume();
         SetSFXVolume();
     }
+
     public void SetMasterVolume()
     {
-        float volume = _masterSlider.value;
-        _myMixer.SetFloat("MasterVolume", Mathf.Log10(volume) * 20);
-        PlayerPrefs.SetFloat("MasterVol", volume);
+        ApplyVolume(_masterSlider, "MasterVolume", "MasterVol");
     }
 
     public void SetMusicVolume()
     {
-        float volume = _musicSlider.value;
-        _myMixer.SetFloat("MusicVolume", Mathf.Log10(volume) * 20);
-        PlayerPrefs.SetFloat("MusicVol", volume);
+        ApplyVolume(_musicSlider, "MusicVolume", "MusicVol");
     }
 
     public void SetSFXVolume()
     {
-        float volume = _sfxSlider.value;
-        _myMixer.SetFloat("SFXVolume", Mathf.Log10(volume) * 20);
-        PlayerPrefs.SetFloat("SFXVol", volume);
+        ApplyVolume(_sfxSlider, "SFXVolume", "SFXVol");
+    }
+
+    private void ApplyVolume(Slider slider, string mixerParameter, string prefsKey)
+    {
+        if (slider == null || _myMixer == null) return;
+
+        float volume = Mathf.Clamp(slider.value, 0.0001f, 1f);
+        _myMixer.SetFloat(mixerParameter, Mathf.Log10(volume) * 20f);
+        PlayerPrefs.SetFloat(prefsKey, slider.value);
     }
 }

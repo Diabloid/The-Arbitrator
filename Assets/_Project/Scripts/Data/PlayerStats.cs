@@ -94,6 +94,19 @@ public class PlayerStats : CharacterStats
         _runtimeState = null;
     }
 
+    // Повертає рантайм-стати до початкових значень конфігу (для нової гри / скидання сейву)
+    public void ResetRuntimeState()
+    {
+        RuntimeState.ResetFromConfig(initialCurrency, initialLawPoints, initialChaosPoints, initialHealGems, baseDamage);
+
+        if (Application.isPlaying)
+        {
+            OnCurrencyChanged?.Invoke();
+            OnHealGemsChanged?.Invoke();
+            OnMoralityChanged?.Invoke();
+        }
+    }
+
     public void AddCurrency(int amount)
     {
         RuntimeState.Currency += amount;

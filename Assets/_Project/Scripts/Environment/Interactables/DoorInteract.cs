@@ -46,6 +46,6 @@ public class DoorInteract : MonoBehaviour, IInteractable
         string targetScene = MissionManager.Instance.currentMission.sceneToLoad;
         Debug.Log($"Відправляємось на завдання... Завантажуємо сцену: {targetScene}");
 
-        LoadingScreenManager.Instance.LoadScene(targetScene);
+        LoadingScreenManager.LoadSceneOrFallback(targetScene);
     }
 }

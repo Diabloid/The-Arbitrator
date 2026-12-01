@@ -62,7 +62,7 @@ public class GameOverController : MonoBehaviour
     public void GoToMainMenu()
     {
         Time.timeScale = 1f;
-        LoadingScreenManager.Instance.LoadScene(0);
+        LoadingScreenManager.LoadSceneOrFallback(0);
     }
 
     // Корутина для плавного появлення панелі

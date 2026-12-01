@@ -81,7 +81,14 @@ public class MauriceBoss : MonoBehaviour
     private float _teleportTimer;
     private float _explosionTimer;
     private bool _isActionLocked = false;
+    private Coroutine _startFightCoroutine;
     private Coroutine _currentTeleportCoroutine;
+    private Coroutine _phase3SetupCoroutine;
+    private Coroutine _fallCoroutine;
+    private Coroutine _riseCoroutine;
+    private Coroutine _delayedExplosionCoroutine;
+    private Coroutine _burstExplosionCoroutine;
+    private readonly List<Coroutine> _spawnCoroutines = new List<Coroutine>();
     private bool _isFightStarted = false;
     private SpriteRenderer _bossSprite;
     private bool _isLevitating = true;
@@ -136,7 +143,7 @@ public class MauriceBoss : MonoBehaviour
             ? initialState
             : _states[BossPhase.Scout];
 
-        StartCoroutine(StartFightRoutine());
+        _startFightCoroutine = StartCoroutine(StartFightRoutine());
     }
 
     private void Update()
@@ -157,6 +164,7 @@ public class MauriceBoss : MonoBehaviour
     private IEnumerator StartFightRoutine()
     {
         yield return new WaitForSeconds(startDelay);
+        if (currentPhase == BossPhase.Defeated) yield break;
 
         if (BossArenaTrigger.Instance != null)
         {
@@ -191,6 +199,7 @@ public class MauriceBoss : MonoBehaviour
         _teleportTimer -= Time.deltaTime;
         if (_teleportTimer <= 0)
         {
+            StopManagedCoroutine(ref _currentTeleportCoroutine);
             _currentTeleportCoroutine = StartCoroutine(TeleportRoutine());
             _teleportTimer = teleportInterval;
         }
@@ -201,7 +210,8 @@ public class MauriceBoss : MonoBehaviour
         _explosionTimer -= Time.deltaTime;
         if (_explosionTimer <= 0)
         {
-            StartCoroutine(BurstExplosionRoutine());
+            StopManagedCoroutine(ref _burstExplosionCoroutine);
+            _burstExplosionCoroutine = StartCoroutine(BurstExplosionRoutine());
             _explosionTimer = phase5ExplosionInterval;
         }
     }
@@ -214,6 +224,8 @@ public class MauriceBoss : MonoBehaviour
     // ЛОГІКА СПАВНУ ТА ТЕЛЕПОРТІВ
     public void SpawnSkeletons(int count)
     {
+        if (currentPhase == BossPhase.Defeated) return;
+
         Debug.Log($"<color=orange>Моріс призиває {count} міньйонів!</color>");
 
         if (_health.anim != null) _health.anim.SetTrigger(GameConstants.AnimParams.CastSummon);
@@ -228,7 +240,7 @@ public class MauriceBoss : MonoBehaviour
                 Transform chosenPoint = availablePoints[randIndex];
                 availablePoints.RemoveAt(randIndex);
 
-                StartCoroutine(SpawnSkeletonRoutine(chosenPoint.position));
+                _spawnCoroutines.Add(StartCoroutine(SpawnSkeletonRoutine(chosenPoint.position)));
             }
         }
     }
@@ -237,6 +249,7 @@ public class MauriceBoss : MonoBehaviour
     {
         // Затримка під анімацію Моріса
         yield return new WaitForSeconds(0.5f);
+        if (currentPhase == BossPhase.Defeated) yield break;
 
         if (teleportVFXPrefab != null)
         {
@@ -246,6 +259,7 @@ public class MauriceBoss : MonoBehaviour
         }
 
         yield return new WaitForSeconds(0.4f);
+        if (currentPhase == BossPhase.Defeated) yield break;
 
         if (skeletonPrefab != null)
         {
@@ -257,11 +271,12 @@ public class MauriceBoss : MonoBehaviour
 
     private void SpawnExplosionUnderPlayer()
     {
-        if (_playerTransform == null || explosionPrefab == null) return;
+        if (currentPhase == BossPhase.Defeated || _playerTransform == null || explosionPrefab == null) return;
 
         if (_health.anim != null) _health.anim.SetTrigger(GameConstants.AnimParams.CastAttack);
 
-        StartCoroutine(DelayedExplosionSpawn());
+        StopManagedCoroutine(ref _delayedExplosionCoroutine);
+        _delayedExplosionCoroutine = StartCoroutine(DelayedExplosionSpawn());
     }
 
     private IEnumerator DelayedExplosionSpawn()
@@ -269,10 +284,11 @@ public class MauriceBoss : MonoBehaviour
         // Чекаємо 0.4 секунд (поки Моріс замахується)
         yield return new WaitForSeconds(0.4f);
 
-        if (_playerTransform == null) yield break;
+        if (_playerTransform == null || currentPhase == BossPhase.Defeated) yield break;
 
         Vector3 spawnPos = _playerTransform.position + new Vector3(0, explosionYOffset, 0);
         Instantiate(explosionPrefab, spawnPos, Quaternion.identity);
+        _delayedExplosionCoroutine = null;
     }
 
     private IEnumerator TeleportRoutine()
@@ -283,6 +299,7 @@ public class MauriceBoss : MonoBehaviour
         if (_bossSprite != null) _bossSprite.enabled = false;
 
         yield return new WaitForSeconds(0.5f);
+        if (currentPhase == BossPhase.Defeated) yield break;
 
         if (bossTeleportPoints.Length > 0)
         {
@@ -303,12 +320,15 @@ public class MauriceBoss : MonoBehaviour
 
         // Чекаємо, поки програється поява
         yield return new WaitForSeconds(0.5f);
+        if (currentPhase == BossPhase.Defeated) yield break;
+
         if (_bossSprite != null) _bossSprite.enabled = true;
 
         _explosionTimer = Mathf.Max(_explosionTimer, 1.0f);
         _teleportTimer = teleportInterval;
 
         _isActionLocked = false; // Розблоковуємо Моріса
+        _currentTeleportCoroutine = null;
     }
 
     // ФАЗА 2: ВІДШТОВХУВАННЯ
@@ -368,7 +388,8 @@ public class MauriceBoss : MonoBehaviour
     // ФАЗА 3: ЩИТ
     public void StartPhase3Setup()
     {
-        StartCoroutine(Phase3SetupRoutine());
+        StopManagedCoroutine(ref _phase3SetupCoroutine);
+        _phase3SetupCoroutine = StartCoroutine(Phase3SetupRoutine());
     }
 
     private IEnumerator Phase3SetupRoutine()
@@ -380,6 +401,7 @@ public class MauriceBoss : MonoBehaviour
         if (_bossSprite != null) _bossSprite.enabled = false;
 
         yield return new WaitForSeconds(0.5f);
+        if (currentPhase == BossPhase.Defeated) yield break;
 
         if (phase3CenterPoint != null)
         {
@@ -390,6 +412,7 @@ public class MauriceBoss : MonoBehaviour
 
         PlayTeleportEffect(transform.position);
         yield return new WaitForSeconds(0.5f);
+        if (currentPhase == BossPhase.Defeated) yield break;
 
         if (_bossSprite != null) _bossSprite.enabled = true;
 
@@ -463,7 +486,9 @@ public class MauriceBoss : MonoBehaviour
     // ФАЗА 4: ОГЛУШЕННЯ
     public void StartFallToGround()
     {
-        StartCoroutine(FallToGroundRoutine());
+        StopManagedCoroutine(ref _riseCoroutine);
+        StopManagedCoroutine(ref _fallCoroutine);
+        _fallCoroutine = StartCoroutine(FallToGroundRoutine());
     }
 
     private IEnumerator FallToGroundRoutine()
@@ -472,26 +497,32 @@ public class MauriceBoss : MonoBehaviour
         _originalBaseY = _baseYPos;
         Collider2D col = GetComponent<Collider2D>();
 
-        while (col != null && !col.IsTouchingLayers(groundLayer))
+        while (col != null && !col.IsTouchingLayers(groundLayer) && currentPhase != BossPhase.Defeated)
         {
             transform.Translate(Vector3.down * fallSpeed * Time.deltaTime);
             yield return null;
         }
+
+        _fallCoroutine = null;
     }
 
     // ФАЗА 5: ОСТАННІЙ ПОДИХ
     public void StartRiseToAir()
     {
-        StartCoroutine(RiseToAirRoutine());
+        StopManagedCoroutine(ref _fallCoroutine);
+        StopManagedCoroutine(ref _riseCoroutine);
+        _riseCoroutine = StartCoroutine(RiseToAirRoutine());
     }
 
     private IEnumerator RiseToAirRoutine()
     {
-        while (transform.position.y < _originalBaseY)
+        while (transform.position.y < _originalBaseY && currentPhase != BossPhase.Defeated)
         {
             transform.Translate(Vector3.up * fallSpeed * Time.deltaTime);
             yield return null;
         }
+
+        if (currentPhase == BossPhase.Defeated) yield break;
 
         transform.position = new Vector3(transform.position.x, _originalBaseY, transform.position.z);
         _baseYPos = _originalBaseY;
@@ -502,6 +533,7 @@ public class MauriceBoss : MonoBehaviour
         SpawnFinalArmy();
         _explosionTimer = phase5ExplosionInterval;
         _teleportTimer = teleportInterval;
+        _riseCoroutine = null;
     }
 
     private void CastMegaKnockback()
@@ -544,20 +576,26 @@ public class MauriceBoss : MonoBehaviour
 
     private void SpawnFinalArmy()
     {
+        if (currentPhase == BossPhase.Defeated) return;
+
         SpawnSkeletons(phase5NormalSkeletons);
 
         if (tankSkeletonPrefab != null && skeletonSpawnPoints.Length > 0)
         {
             Transform spawnPoint = skeletonSpawnPoints[Random.Range(0, skeletonSpawnPoints.Length)];
-            StartCoroutine(SpawnSingleEntityRoutine(tankSkeletonPrefab, spawnPoint.position));
+            _spawnCoroutines.Add(StartCoroutine(SpawnSingleEntityRoutine(tankSkeletonPrefab, spawnPoint.position)));
         }
     }
 
     private IEnumerator SpawnSingleEntityRoutine(GameObject prefab, Vector3 spawnPos)
     {
         yield return new WaitForSeconds(0.5f);
+        if (currentPhase == BossPhase.Defeated) yield break;
+
         if (teleportVFXPrefab != null) Instantiate(teleportVFXPrefab, spawnPos - new Vector3(0, 0.8f, 0), Quaternion.identity);
         yield return new WaitForSeconds(0.4f);
+        if (currentPhase == BossPhase.Defeated) yield break;
+
         if (prefab != null)
         {
             GameObject spawnedEntity = Instantiate(prefab, spawnPos, Quaternion.identity);
@@ -568,18 +606,22 @@ public class MauriceBoss : MonoBehaviour
 
     private IEnumerator BurstExplosionRoutine()
     {
+        if (currentPhase == BossPhase.Defeated) yield break;
+
         if (_health.anim != null) _health.anim.SetTrigger(GameConstants.AnimParams.CastAttack);
         yield return new WaitForSeconds(0.4f);
 
         for (int i = 0; i < burstExplosionCount; i++)
         {
-            if (_playerTransform == null || currentPhase == BossPhase.Defeated) break;
+            if (_playerTransform == null || currentPhase == BossPhase.Defeated) yield break;
 
             Vector3 spawnPos = _playerTransform.position + new Vector3(0, explosionYOffset, 0);
             Instantiate(explosionPrefab, spawnPos, Quaternion.identity);
 
             yield return new WaitForSeconds(burstExplosionDelay);
         }
+
+        _burstExplosionCoroutine = null;
     }
 
     // ФІНАЛ: ПОРАЗКА
@@ -661,13 +703,40 @@ public class MauriceBoss : MonoBehaviour
         _currentState?.OnBossHit(this, damage, isCritical);
     }
 
+    // Спільна перевірка порогу 1% HP для станів, у яких бос вразливий до фінального удару
+    public bool TryTriggerDefeat()
+    {
+        if (_health == null || currentPhase == BossPhase.Defeated) return false;
+
+        int maxHp = _health.MaxHealth;
+        float hpPercent = (float)_health.currentHealth / maxHp;
+
+        // ТРЮК З 1%: перехоплюємо летальний урон і переводимо в діалогову фазу
+        if (hpPercent <= 0.02f || _health.currentHealth <= 1)
+        {
+            int onePercent = Mathf.Max(1, Mathf.RoundToInt(maxHp * 0.01f));
+            _health.SetHealth(onePercent);
+            _health.isInvincible = true;
+
+            ChangePhase(BossPhase.Defeated);
+            return true;
+        }
+
+        return false;
+    }
+
     public void ChangePhase(BossPhase newPhase)
     {
         if (currentPhase == newPhase) return;
 
         _currentState?.ExitState(this);
 
-        if (_currentTeleportCoroutine != null) StopCoroutine(_currentTeleportCoroutine);
+        StopManagedCoroutine(ref _currentTeleportCoroutine);
+        if (newPhase == BossPhase.Defeated)
+        {
+            StopCombatCoroutines();
+        }
+
         _isActionLocked = false;
 
         currentPhase = newPhase;
@@ -680,6 +749,34 @@ public class MauriceBoss : MonoBehaviour
 
         _currentState = _states[newPhase];
         _currentState.EnterState(this);
+    }
+
+    private void StopCombatCoroutines()
+    {
+        StopManagedCoroutine(ref _startFightCoroutine);
+        StopManagedCoroutine(ref _phase3SetupCoroutine);
+        StopManagedCoroutine(ref _fallCoroutine);
+        StopManagedCoroutine(ref _riseCoroutine);
+        StopManagedCoroutine(ref _delayedExplosionCoroutine);
+        StopManagedCoroutine(ref _burstExplosionCoroutine);
+
+        for (int i = 0; i < _spawnCoroutines.Count; i++)
+        {
+            if (_spawnCoroutines[i] != null)
+            {
+                StopCoroutine(_spawnCoroutines[i]);
+            }
+        }
+        _spawnCoroutines.Clear();
+    }
+
+    private void StopManagedCoroutine(ref Coroutine coroutineRef)
+    {
+        if (coroutineRef != null)
+        {
+            StopCoroutine(coroutineRef);
+            coroutineRef = null;
+        }
     }
 
     // МЕТОДИ ДЛЯ ФІНАЛЬНОГО ДІАЛОГУ (ВИБОРИ)

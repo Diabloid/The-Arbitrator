@@ -92,7 +92,7 @@ public class AudioManager : MonoBehaviour
     // 1. Метод для музики
     public void PlayMusic(AudioClip musicClip, bool saveCurrentAsPrevious = false)
     {
-        if (musicClip == null) return;
+        if (musicClip == null || musicSource == null) return;
         if (musicSource.clip == musicClip) return;
 
         if (saveCurrentAsPrevious)
